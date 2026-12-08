@@ -220,6 +220,7 @@ const SCENS=[
  {id:'custom',t:'Topik sendiri',brief:'',open:'',oid:''}];
 const LEVELS=[{id:'b',t:'Pemula',d:'beginner (A2): very simple words, short sentences, speak slowly'},{id:'i',t:'Menengah',d:'intermediate (B1-B2): everyday natural English'},{id:'a',t:'Mahir',d:'advanced (C1): rich vocabulary, idioms, nuanced ideas'}];
 const MODELS=['gemini-3.5-flash-lite','gemini-3.6-flash','gemini-flash-lite-latest','gemini-flash-latest'];
+try{const sm=JSON.parse(localStorage.getItem('ne_models'));if(Array.isArray(sm)&&sm.length)MODELS.splice(0,MODELS.length,...sm)}catch(e){}
 
 const st=load('ne_set',{tutor:'maya',scen:'free',lv:'i',rate:1,auto:true,autoSend:true,showId:false,custom:'',key:'',model:MODELS[0]});
 const stats=load('ne_stats',{days:[],turns:0,sessions:0,words:[]});
@@ -246,7 +247,7 @@ function persist(){save('ne_set',st);save('ne_stats',stats);save('ne_msgs',{list
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
 function renderSettings(){
- $('#apiKey').value=st.key||'';$('#model').value=st.model||MODELS[0];
+ $('#apiKey').value=st.key||'';{const sel=$('#model');if([...sel.options].map(o=>o.value).join()!==MODELS.join()){sel.innerHTML='';MODELS.forEach(n=>{const o=el('option');o.value=n;o.textContent=n+(n.includes('lite')?' (cepat, hemat kuota)':'');sel.append(o)})}sel.value=MODELS.includes(st.model)?st.model:MODELS[0]}
  $('#tfilter').innerHTML=CATS.map(c=>`<button class="chip" data-c="${c}" aria-pressed="${c===tcat}">${c}</button>`).join('');
  $('#tutors').innerHTML=TUTORS.filter(t=>tcat==='Semua'||t.cat===tcat).map(t=>`<button class="tbtn" data-t="${t.id}" aria-pressed="${t.id===st.tutor}">${face(t).replace('<svg','<svg width="44" height="44"')}<b>${t.name}</b><small>${t.role}</small></button>`).join('')+(st.ctStyle?`<button class="tbtn" data-t="custom" aria-pressed="${st.tutor==='custom'}">${face({bg:'#7a8291',skin:'#e8b98f',hair:'#2a2a2a',h:2}).replace('<svg','<svg width="44" height="44"')}<b>${esc((st.ctName||'Alex').slice(0,20))}</b><small>Tutor buatanmu</small></button>`:'');
  $('#addTutor').textContent=st.tutor==='custom'?'Ubah tutor buatanmu':'+ Buat tutor sendiri';
@@ -305,13 +306,35 @@ function stopAll(){try{TTS&&TTS.stop().catch(()=>{})}catch(e){}try{window.speech
 
 /* ---------- otak tutor: Gemini ---------- */
 const TIMEOUT=25000;let aiModel='';
-const APPVER='v7';
+const APPVER='v8';
 const HTTP=!native?null:(window.capacitorExports&&window.capacitorExports.CapacitorHttp)?window.capacitorExports.CapacitorHttp:(Cap&&Cap.nativePromise)?{request:o=>Cap.nativePromise('CapacitorHttp','request',o)}:null;
 const withTimeout=p=>Promise.race([p,new Promise((_,rej)=>setTimeout(()=>rej({code:'timeout'}),TIMEOUT))]);
+async function getJSON(url,key){
+ if(HTTP){const r=await withTimeout(HTTP.request({url,method:'GET',headers:{'x-goog-api-key':key},connectTimeout:15000,readTimeout:TIMEOUT,responseType:'text'}));
+  let d=r.data;if(typeof d==='string'){try{d=JSON.parse(d)}catch(e){d={}}}return{ok:r.status>=200&&r.status<300,status:r.status,json:d||{}}}
+ const r=await withTimeout(fetch(url,{headers:{'x-goog-api-key':key}}));let d={};try{d=await r.json()}catch(e){}return{ok:r.ok,status:r.status,json:d}
+}
+async function pickModel(key){
+ const r=await getJSON('https://generativelanguage.googleapis.com/v1beta/models?pageSize=200',key);
+ const msg=(r.json&&r.json.error&&r.json.error.message)||'';
+ if(r.status===400||r.status===401||r.status===403)throw{code:'bad_key',message:msg};
+ if(!r.ok)throw{code:'http',message:'HTTP '+r.status+' '+msg};
+ const names=((r.json&&r.json.models)||[]).filter(m=>(m.supportedGenerationMethods||[]).includes('generateContent')).map(m=>String(m.name).replace('models/',''));
+ const ok=n=>/^gemini-[\d.]+-flash(-lite)?(-latest)?$|^gemini-flash(-lite)?-latest$/.test(n)&&!/(image|tts|audio|live|preview|exp)/.test(n);
+ const good=names.filter(ok);
+ const ver=n=>parseFloat((n.match(/gemini-([\d.]+)/)||[0,0])[1]);
+ const lite=good.filter(n=>n.includes('lite')).sort((a,b)=>ver(b)-ver(a));
+ const fl=good.filter(n=>!n.includes('lite')).sort((a,b)=>ver(b)-ver(a));
+ const list=[...lite,...fl];
+ if(list.length){MODELS.splice(0,MODELS.length,...list.slice(0,4));
+  const sel=$('#model');sel.innerHTML='';MODELS.forEach(n=>{const o=el('option');o.value=n;o.textContent=n+(n.includes('lite')?' (cepat, hemat kuota)':'');sel.append(o)});
+  if(!MODELS.includes(st.model))st.model=MODELS[0];sel.value=st.model;save('ne_models',MODELS);persist()}
+ return{count:names.length,chosen:st.model};
+}
 async function postJSON(url,key,body){
  const headers={'Content-Type':'application/json','x-goog-api-key':key};
  if(HTTP){
-  const r=await withTimeout(HTTP.request({url,method:'POST',headers,data:body,connectTimeout:15000,readTimeout:TIMEOUT,responseType:'json'}));
+  const r=await withTimeout(HTTP.request({url,method:'POST',headers,data:JSON.stringify(body),connectTimeout:15000,readTimeout:TIMEOUT,responseType:'text'}));
   let d=r.data;if(typeof d==='string'){try{d=JSON.parse(d)}catch(e){d={}}}
   return{ok:r.status>=200&&r.status<300,status:r.status,json:d}
  }
@@ -431,10 +454,15 @@ async function micClick(){
 if(!SR&&!WSR){$('#mic').hidden=true;$('#mnote').textContent=native?'Mic belum siap (plugin tidak termuat). Sementara pakai mic di keyboard HP.':'Mic tidak tersedia di sini. Ketik jawabanmu, atau pakai mic di keyboard HP.'}
 
 /* ---------- event ---------- */
-$('#testKey').onclick=async()=>{st.key=$('#apiKey').value.trim();st.model=$('#model').value;persist();const k=$('#keyok');
- if(!st.key){k.textContent='Kunci masih kosong.';return}k.textContent='Mengetes…';
- const t0=Date.now();try{const r=await askAI('Return ONLY JSON {"ok":true}');k.textContent=(r&&r.ok?'Kunci berfungsi. Siap ngobrol!':'Kunci tersimpan.')+' ('+aiModel+', '+((Date.now()-t0)/1000).toFixed(1)+' dtk)';warn('')}
- catch(e){k.textContent=e.code==='bad_key'?'Kunci ditolak. Cek lagi.':e.code==='quota'?'Kunci benar, tapi kuota sedang penuh. Coba sebentar lagi.':e.code==='offline'?'Gagal tersambung: '+String(e.message||'cek internet'):e.code==='timeout'?'Gemini tidak menjawab dalam 25 detik.':'Gagal: '+String(e.message||e.code||'').slice(0,120)}};
+$('#testKey').onclick=async()=>{st.key=$('#apiKey').value.trim();persist();const k=$('#keyok');
+ if(!st.key){k.textContent='Kunci masih kosong.';return}
+ const fail=e=>e.code==='bad_key'?'Kunci ditolak. Cek lagi. '+String(e.message||'').slice(0,100):e.code==='quota'?'Kunci benar, tapi kuota sedang penuh. Coba sebentar lagi.':e.code==='timeout'?'tidak ada jawaban dalam 25 detik.':'gagal: '+String(e.message||e.code||'').slice(0,140);
+ k.textContent='1/2 Menghubungi Google…';let t0=Date.now();
+ try{const r=await pickModel(st.key);k.textContent='1/2 Terhubung ('+((Date.now()-t0)/1000).toFixed(1)+' dtk), model: '+r.chosen+'. 2/2 Tes jawaban…'}
+ catch(e){k.textContent='Langkah 1 (koneksi ke Google) '+fail(e);return}
+ t0=Date.now();
+ try{const r=await askAI('Return ONLY JSON {"ok":true}');k.textContent='Kunci berfungsi. Siap ngobrol! ('+aiModel+', '+((Date.now()-t0)/1000).toFixed(1)+' dtk)';warn('')}
+ catch(e){k.textContent='Langkah 2 (jawaban '+aiModel+') '+fail(e)}};
 $('#model').onchange=e=>{st.model=e.target.value;persist()};
 $('#addTutor').onclick=()=>{const f=$('#ctf');if(!f.hidden&&st.tutor!=='custom'){f.hidden=true;return}f.hidden=false;$('#ctName').focus()};
 $('#tutors').onclick=e=>{const b=e.target.closest('[data-t]');if(!b)return;st.tutor=b.dataset.t;fresh()};
