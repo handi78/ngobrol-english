@@ -183,6 +183,7 @@ textarea#inp{flex:1;resize:none;border:1.5px solid var(--line);border-radius:16p
 </style>
 <div class="modal" id="modal" hidden><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="mTitle"><h2 id="mTitle">Hasil sesi</h2><div id="mBody"></div><div class="acts" style="margin-top:20px"><button class="btn" id="mClose">Tutup</button><button class="btn pri" id="mNew">Latihan lagi</button></div></div></div>
 
+<script src="capacitor.js"></script>
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -227,8 +228,9 @@ let hints=[],busy=false,listening=false,base='';
 
 /* ---------- mesin: Android (Capacitor) atau browser ---------- */
 const Cap=window.Capacitor;const native=!!(Cap&&Cap.isNativePlatform&&Cap.isNativePlatform());
-const TTS=native&&Cap.registerPlugin?Cap.registerPlugin('TextToSpeech'):null;
-const SR=native&&Cap.registerPlugin?Cap.registerPlugin('SpeechRecognition'):null;
+const reg=(window.capacitorExports&&window.capacitorExports.registerPlugin)||(Cap&&Cap.registerPlugin);
+const TTS=native&&reg?reg('TextToSpeech'):null;
+const SR=native&&reg?reg('SpeechRecognition'):null;
 const WSR=!native?(window.SpeechRecognition||window.webkitSpeechRecognition):null;let wrec=null;
 
 const T=()=>st.tutor==='custom'?{id:'custom',name:(st.ctName||'Alex').slice(0,20),role:'Tutor buatanmu',voice:st.ctVoice||'rounded',bg:'#7a8291',skin:'#e8b98f',hair:'#2a2a2a',h:2,style:'a conversation partner with this personality and interests: '+(st.ctStyle||'friendly and curious')}:(TUTORS.find(t=>t.id===st.tutor)||TUTORS[0]);
@@ -254,7 +256,7 @@ function renderSettings(){
  $('#custom').hidden=st.scen!=='custom';$('#custom').value=st.custom;
  $('#rate').value=st.rate;$('#auto').checked=st.auto;$('#autoSend').checked=st.autoSend;$('#showId').checked=st.showId;
  const t=T();$('#bigFace').innerHTML=face(t);$('#tName').textContent=t.name;$('#tScen').textContent=t.role+' · '+(S().id==='custom'?'Topik: '+topic():S().t);
- $('#engine').textContent=native?'Suara & mic: Android':(window.speechSynthesis?'Suara: browser':'Suara tidak tersedia');
+ $('#engine').textContent=TTS?'Suara & mic: Android':native?'Plugin suara belum termuat':(window.speechSynthesis?'Suara: browser':'Suara tidak tersedia');
 }
 function renderStats(){
  let n=0;const d=new Date();if(!stats.days.includes(ymd(d)))d.setDate(d.getDate()-1);while(stats.days.includes(ymd(d))){n++;d.setDate(d.getDate()-1)}
@@ -409,7 +411,7 @@ async function micClick(){
   try{wrec.start();micUI(true)}catch(e){micUI(false)}
  }
 }
-if(!SR&&!WSR){$('#mic').hidden=true;$('#mnote').textContent='Mic tidak tersedia di sini. Ketik jawabanmu, atau pakai mic di keyboard HP.'}
+if(!SR&&!WSR){$('#mic').hidden=true;$('#mnote').textContent=native?'Mic belum siap (plugin tidak termuat). Sementara pakai mic di keyboard HP.':'Mic tidak tersedia di sini. Ketik jawabanmu, atau pakai mic di keyboard HP.'}
 
 /* ---------- event ---------- */
 $('#testKey').onclick=async()=>{st.key=$('#apiKey').value.trim();st.model=$('#model').value;persist();const k=$('#keyok');
@@ -435,7 +437,7 @@ $('#newBtn').onclick=fresh;$('#endBtn').onclick=evaluate;
 $('#setBtn').onclick=openSet;$('#closeSet').onclick=closeSet;$('#warnBtn').onclick=()=>{openSet();$('#apiKey').focus()};
 $('#mClose').onclick=()=>{$('#modal').hidden=true};$('#mNew').onclick=()=>{$('#modal').hidden=true;fresh()};
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){$('#modal').hidden=true;closeSet()}});
-if(native){try{const AppP=Cap.registerPlugin('App');AppP.addListener('backButton',()=>{if(!$('#modal').hidden)$('#modal').hidden=true;else if(document.body.classList.contains('set'))closeSet();else AppP.exitApp()})}catch(e){}}
+if(native&&reg){try{const AppP=reg('App');AppP.addListener('backButton',()=>{if(!$('#modal').hidden)$('#modal').hidden=true;else if(document.body.classList.contains('set'))closeSet();else AppP.exitApp()})}catch(e){}}
 
 if(!msgs.length)fresh();else renderAll();
 if(!st.key){warn('Langkah pertama: masukkan kunci Gemini gratis di Pengaturan.',true)}
