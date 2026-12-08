@@ -168,7 +168,7 @@ textarea#inp{flex:1;resize:none;border:1.5px solid var(--line);border-radius:16p
       <textarea id="inp" rows="2" placeholder="Tekan mic lalu bicara, atau ketik dalam bahasa Inggris…"></textarea>
       <button class="send" id="send">Kirim</button>
     </div>
-    <p class="mnote" id="mnote">Tekan mic dan bicara. Boleh campur bahasa Indonesia kalau bingung.</p>
+    <p class="mnote" id="mnote">Tekan mic lalu bicara, boleh ada jeda. Diam ±5 detik atau tekan mic lagi untuk mengirim.</p>
   </div>
 </main>
 </div>
@@ -308,7 +308,7 @@ function stopAll(){try{TTS&&TTS.stop().catch(()=>{})}catch(e){}try{window.speech
 
 /* ---------- otak tutor: Gemini ---------- */
 const TIMEOUT=25000;let aiModel='';
-const APPVER='v10';
+const APPVER='v11';
 const HTTP=!native?null:(window.capacitorExports&&window.capacitorExports.CapacitorHttp)?window.capacitorExports.CapacitorHttp:(Cap&&Cap.nativePromise)?{request:o=>Cap.nativePromise('CapacitorHttp','request',o)}:null;
 const withTimeout=(p,ms)=>Promise.race([p,new Promise((_,rej)=>setTimeout(()=>rej({code:'timeout'}),ms||TIMEOUT))]);
 async function pickModel(key){
@@ -446,30 +446,29 @@ ${transcript()}`;
 /* ---------- mic ---------- */
 function micUI(on){listening=on;$('#mic').classList.toggle('live',on);setStatus(on?'Mendengarkan…':'Giliranmu')}
 function finishListening(){micUI(false);if(st.autoSend&&$('#inp').value.trim())send()}
-let micGen=0;
+let micGen=0,micActive=false;const sleep=t=>new Promise(r=>setTimeout(r,t));
 async function micClick(){
  if(SR){
-  if(listening){try{SR.stop().catch(()=>{})}catch(e){}setStatus('Memproses…');const g=micGen;setTimeout(()=>{if(g===micGen&&listening){micGen++;finishListening()}},6000);return}
+  if(micActive){micActive=false;try{SR.stop().catch(()=>{})}catch(e){}setStatus('Memproses…');const g=micGen;setTimeout(()=>{if(g===micGen&&listening){micGen++;finishListening()}},5000);return}
   stopAll();
   try{let p=await SR.checkPermissions();if(p.speechRecognition!=='granted')p=await SR.requestPermissions();
    if(p.speechRecognition!=='granted'){warn('Izin mikrofon belum diberikan. Buka Setelan HP > Aplikasi > Ngobrol English > Izin > Mikrofon.');return}}
   catch(e){warn('Izin mic gagal dicek: '+String(e&&e.message||e));return}
-  base=$('#inp').value.trim()?$('#inp').value.trim()+' ':'';micUI(true);warn('');
-  const gen=++micGen;
-  await new Promise(r=>setTimeout(r,250));
-  const wd=setTimeout(()=>{if(gen===micGen&&listening){try{SR.stop().catch(()=>{})}catch(e){}}},20000);
-  const hard=setTimeout(()=>{if(gen===micGen&&listening){micUI(false)}},30000);
-  let heard='';
-  try{const r=await SR.start({language:'en-US',partialResults:false,popup:false,maxResults:1});heard=(r&&r.matches&&r.matches[0])||''}
-  catch(e){const m=String(e&&e.message||e||'');
-   if(/no match|no speech|didn't understand/i.test(m))warn('Suaramu belum terdengar jelas. Tekan mic dan coba lagi.');
-   else if(/busy/i.test(m))warn('Mic masih sibuk. Tunggu sebentar lalu tekan lagi.');
-   else if(/network/i.test(m))warn('Pengenal suara Google butuh internet. Cek koneksi lalu coba lagi.');
-   else warn('Mic: '+m)}
-  clearTimeout(wd);clearTimeout(hard);
-  if(gen!==micGen)return;
-  if(heard)$('#inp').value=base+heard;
-  finishListening();
+  base=$('#inp').value.trim()?$('#inp').value.trim()+' ':'';micActive=true;micUI(true);warn('');
+  const gen=++micGen;let got='',quiet=0,errs=0,lastErr='';
+  await sleep(300);
+  while(micActive&&gen===micGen){
+   let heard='',err='';
+   try{const r=await withTimeout(SR.start({language:'en-US',partialResults:false,popup:false,maxResults:1}),30000);heard=String((r&&r.matches&&r.matches[0])||'').trim()}
+   catch(e){err=String(e&&(e.message||e.code)||e||'')}
+   if(gen!==micGen)return;
+   if(heard){got+=(got?' ':'')+heard;$('#inp').value=base+got;quiet=0;errs=0;setStatus('Mendengarkan… (diam 5 dtk / tekan mic untuk kirim)')}
+   else if(!err||/no match|no speech|didn't understand|timeout/i.test(err)){if(got)break;if(++quiet>=2){warn('Suaramu belum terdengar. Tekan mic dan coba lagi.');break}}
+   else{lastErr=err;if(++errs>=4){warn(/network/i.test(err)?'Pengenal suara Google butuh internet. Cek koneksi lalu coba lagi.':'Mic: '+err);break}await sleep(500)}
+   if(err&&/timeout/i.test(err)){try{SR.stop().catch(()=>{})}catch(e){}}
+   await sleep(150);
+  }
+  micActive=false;if(gen===micGen)finishListening();
   return}
  if(WSR){
   if(listening){try{wrec&&wrec.stop()}catch(e){}return}
