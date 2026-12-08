@@ -20,13 +20,13 @@ button{cursor:pointer}:focus-visible{outline:3px solid var(--acc);outline-offset
 
 <style>
 .top{background:var(--sun);color:var(--sunInk);padding:calc(18px + var(--st)) max(4vw,16px) 18px;display:flex;flex-wrap:wrap;gap:14px 28px;align-items:end;justify-content:space-between}
-.top h1{font-size:clamp(30px,5vw,44px)}.top p{margin:6px 0 0;font-size:16px;opacity:.85}
+.top h1{font-size:clamp(30px,5vw,44px)}.top .by{font-size:14px;margin-top:4px;opacity:.75}.top p{margin:6px 0 0;font-size:16px;opacity:.85}
 .stats{display:flex;gap:10px;flex-wrap:wrap}
 .stat{background:light-dark(#fff,#1d1906);border-radius:14px;padding:8px 14px;min-width:92px}
 .stat b{display:block;font:600 24px/1.1 Fredoka,sans-serif}.stat span{font-size:13px;color:var(--mut)}
 </style>
 <header class="top">
-  <div><h1>Ngobrol English</h1><p>Latihan speaking dengan tutor AI. Tanpa malu, kapan saja.</p></div>
+  <div><h1>Ngobrol English</h1><p>Latihan speaking dengan tutor AI. Tanpa malu, kapan saja.</p><p class="by">Dibuat oleh <b>Handi Sumarna</b></p></div>
   <div class="stats"><div class="stat"><b class="sStreak">0</b><span>hari berturut</span></div><div class="stat"><b class="sTurns">0</b><span>kalimat diucapkan</span></div><div class="stat"><b class="sSess">0</b><span>sesi dinilai</span></div></div>
 </header>
 
@@ -55,6 +55,8 @@ aside h3{font-size:17px;margin:20px 0 10px}
 input[type=range]{width:140px;accent-color:var(--acc)}input[type=checkbox]{width:22px;height:22px;accent-color:var(--acc);flex:none}
 .vocab{list-style:none;padding:0;margin:0;font-size:14px}.vocab li{padding:7px 0;border-bottom:1px dashed var(--line)}.vocab b{font-weight:600}.vocab span{color:var(--mut)}
 .note{font-size:13px;color:var(--mut);margin-top:16px}
+.credit{display:flex;gap:12px;align-items:center;margin-top:18px;padding:14px;border-radius:14px;background:var(--card);font-size:14px;line-height:1.45}.credit svg{width:44px;height:44px;flex:none}.credit .cm{color:var(--mut);font-size:13px}
+.logby{align-self:center;font-size:12px;color:var(--mut);margin-bottom:2px}
 .btn{border:1.5px solid var(--line);background:var(--card);border-radius:12px;padding:10px 14px;font-size:14px;min-height:44px;font-weight:500}
 .btn.pri{background:var(--acc);border-color:var(--acc);color:#fff}
 </style>
@@ -95,6 +97,7 @@ input[type=range]{width:140px;accent-color:var(--acc)}input[type=checkbox]{width
   <label class="row">Selalu tampilkan terjemahan <input type="checkbox" id="showId"></label>
   <h3>Kosakata baru</h3><ul class="vocab" id="vocab"><li><span>Kata dan frasa dari tutor akan muncul di sini.</span></li></ul>
   <p class="note">Percakapan, progres dan kunci API hanya tersimpan di perangkat ini.</p>
+  <div class="credit"><svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="10" fill="#ffd23f"/><rect x="7" y="9" width="20" height="14" rx="5" fill="#1d1b16"/><path d="M11 22l-2 6 7-5z" fill="#1d1b16"/><rect x="20" y="20" width="14" height="10" rx="4" fill="#e8432e"/></svg><div><b>Ngobrol English</b> <span id="credVer"></span><br>Dibuat oleh <b>Handi Sumarna</b> · © 2026</div></div>
 </aside>
 
 <style>
@@ -268,7 +271,7 @@ function renderStats(){
  const v=$('#vocab');if(stats.words.length){v.innerHTML='';stats.words.slice(-10).reverse().forEach(w=>{const li=el('li'),b=el('b'),s=el('span');b.textContent=w.w;s.textContent=' — '+w.m;li.append(b,s);v.append(li)})}
 }
 function renderLog(){
- const log=$('#log');log.innerHTML='';const t=T();
+ const log=$('#log');log.innerHTML='';const t=T();{const c=el('div','logby');c.textContent='Ngobrol English · by Handi Sumarna';log.append(c)}
  msgs.forEach(m=>{
   const w=el('div','msg '+(m.r==='t'?'tut':'me'));
   if(m.r==='t'){w.insertAdjacentHTML('beforeend',face(t))}
@@ -308,7 +311,7 @@ function stopAll(){try{TTS&&TTS.stop().catch(()=>{})}catch(e){}try{window.speech
 
 /* ---------- otak tutor: Gemini ---------- */
 const TIMEOUT=25000;let aiModel='';
-const APPVER='v11';
+const APPVER='v12';
 const HTTP=!native?null:(window.capacitorExports&&window.capacitorExports.CapacitorHttp)?window.capacitorExports.CapacitorHttp:(Cap&&Cap.nativePromise)?{request:o=>Cap.nativePromise('CapacitorHttp','request',o)}:null;
 const withTimeout=(p,ms)=>Promise.race([p,new Promise((_,rej)=>setTimeout(()=>rej({code:'timeout'}),ms||TIMEOUT))]);
 async function pickModel(key){
@@ -516,6 +519,7 @@ if(native&&reg){try{const AppP=reg('App');AppP.addListener('backButton',()=>{if(
 if(native){try{const pr=document.createElement('div');pr.style.cssText='position:fixed;visibility:hidden;padding-top:var(--st);padding-bottom:var(--sb)';document.body.append(pr);const cs=getComputedStyle(pr);
  if(parseFloat(cs.paddingTop)<1)document.documentElement.style.setProperty('--st','34px');
  if(parseFloat(cs.paddingBottom)<1)document.documentElement.style.setProperty('--sb','44px');pr.remove()}catch(e){}}
+$('#credVer').textContent=APPVER;
 if(!msgs.length)fresh();else renderAll();
 if(!st.key){warn('Langkah pertama: masukkan kunci Gemini gratis di Pengaturan.',true)}
 }
