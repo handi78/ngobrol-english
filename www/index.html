@@ -9,7 +9,7 @@ IDEA: layar panggilan telepon dengan tutor + transkrip percakapan
 PICTURE: wajah tutor besar dengan cincin suara yang berdenyut, tombol mic besar
 COLOUR/TYPE: medan kuning cerah, tinta gelap, aksen tomat; Fredoka + Inter
 LAYOUT: HP: layar ngobrol penuh + panel pengaturan geser; laptop: dua kolom */
-:root{color-scheme:light dark;--bg:light-dark(#fff,#13120e);--ink:light-dark(#1d1b16,#f3efe4);--mut:light-dark(#6b6658,#a8a291);--line:light-dark(#ece6d3,#2e2b22);--card:light-dark(#faf7ee,#1c1a15);--sun:light-dark(#ffd23f,#3a2f06);--sunInk:light-dark(#1d1b16,#ffe27a);--acc:light-dark(#e8432e,#ff6d55);--ok:light-dark(#1f7a46,#62d394);--me:light-dark(#1d1b16,#ffd23f);--meInk:light-dark(#fff,#1d1b16);--st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px)}
+:root{color-scheme:light dark;--bg:light-dark(#fff,#13120e);--ink:light-dark(#1d1b16,#f3efe4);--mut:light-dark(#6b6658,#a8a291);--line:light-dark(#ece6d3,#2e2b22);--card:light-dark(#faf7ee,#1c1a15);--sun:light-dark(#ffd23f,#3a2f06);--sunInk:light-dark(#1d1b16,#ffe27a);--acc:light-dark(#e8432e,#ff6d55);--ok:light-dark(#1f7a46,#62d394);--me:light-dark(#1d1b16,#ffd23f);--meInk:light-dark(#fff,#1d1b16);--st:max(env(safe-area-inset-top,0px),var(--safe-area-inset-top,0px));--sb:max(env(safe-area-inset-bottom,0px),var(--safe-area-inset-bottom,0px))}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
 h1,h2,h3{font-family:Fredoka,Inter,sans-serif;font-weight:600;line-height:1.05;margin:0;text-wrap:balance}
@@ -308,7 +308,7 @@ function stopAll(){try{TTS&&TTS.stop().catch(()=>{})}catch(e){}try{window.speech
 
 /* ---------- otak tutor: Gemini ---------- */
 const TIMEOUT=25000;let aiModel='';
-const APPVER='v9';
+const APPVER='v10';
 const HTTP=!native?null:(window.capacitorExports&&window.capacitorExports.CapacitorHttp)?window.capacitorExports.CapacitorHttp:(Cap&&Cap.nativePromise)?{request:o=>Cap.nativePromise('CapacitorHttp','request',o)}:null;
 const withTimeout=(p,ms)=>Promise.race([p,new Promise((_,rej)=>setTimeout(()=>rej({code:'timeout'}),ms||TIMEOUT))]);
 async function pickModel(key){
@@ -446,20 +446,30 @@ ${transcript()}`;
 /* ---------- mic ---------- */
 function micUI(on){listening=on;$('#mic').classList.toggle('live',on);setStatus(on?'Mendengarkan…':'Giliranmu')}
 function finishListening(){micUI(false);if(st.autoSend&&$('#inp').value.trim())send()}
-if(SR){
- SR.addListener('partialResults',d=>{const m=d&&d.matches&&d.matches[0];if(m&&listening)$('#inp').value=base+m});
- SR.addListener('listeningState',d=>{if(d&&d.status==='stopped'&&listening)finishListening()});
-}
+let micGen=0;
 async function micClick(){
  if(SR){
-  if(listening){try{await SR.stop()}catch(e){}finishListening();return}
+  if(listening){try{SR.stop().catch(()=>{})}catch(e){}setStatus('Memproses…');const g=micGen;setTimeout(()=>{if(g===micGen&&listening){micGen++;finishListening()}},6000);return}
   stopAll();
   try{let p=await SR.checkPermissions();if(p.speechRecognition!=='granted')p=await SR.requestPermissions();
-   if(p.speechRecognition!=='granted'){warn('Izin mikrofon belum diberikan. Buka Setelan HP > Aplikasi > Ngobrol English > Izin > Mikrofon.');return}
-   const a=await SR.available();if(!a.available){warn('Pengenal suara tidak tersedia. Pasang/aktifkan aplikasi Google di HP.');return}
-   base=$('#inp').value.trim()?$('#inp').value.trim()+' ':'';micUI(true);
-   await SR.start({language:'en-US',partialResults:true,popup:false,maxResults:1});
-  }catch(e){micUI(false);warn('Mic gagal dipakai: '+String(e&&e.message||e))}
+   if(p.speechRecognition!=='granted'){warn('Izin mikrofon belum diberikan. Buka Setelan HP > Aplikasi > Ngobrol English > Izin > Mikrofon.');return}}
+  catch(e){warn('Izin mic gagal dicek: '+String(e&&e.message||e));return}
+  base=$('#inp').value.trim()?$('#inp').value.trim()+' ':'';micUI(true);warn('');
+  const gen=++micGen;
+  await new Promise(r=>setTimeout(r,250));
+  const wd=setTimeout(()=>{if(gen===micGen&&listening){try{SR.stop().catch(()=>{})}catch(e){}}},20000);
+  const hard=setTimeout(()=>{if(gen===micGen&&listening){micUI(false)}},30000);
+  let heard='';
+  try{const r=await SR.start({language:'en-US',partialResults:false,popup:false,maxResults:1});heard=(r&&r.matches&&r.matches[0])||''}
+  catch(e){const m=String(e&&e.message||e||'');
+   if(/no match|no speech|didn't understand/i.test(m))warn('Suaramu belum terdengar jelas. Tekan mic dan coba lagi.');
+   else if(/busy/i.test(m))warn('Mic masih sibuk. Tunggu sebentar lalu tekan lagi.');
+   else if(/network/i.test(m))warn('Pengenal suara Google butuh internet. Cek koneksi lalu coba lagi.');
+   else warn('Mic: '+m)}
+  clearTimeout(wd);clearTimeout(hard);
+  if(gen!==micGen)return;
+  if(heard)$('#inp').value=base+heard;
+  finishListening();
   return}
  if(WSR){
   if(listening){try{wrec&&wrec.stop()}catch(e){}return}
@@ -504,6 +514,9 @@ $('#mClose').onclick=()=>{$('#modal').hidden=true};$('#mNew').onclick=()=>{$('#m
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){$('#modal').hidden=true;closeSet()}});
 if(native&&reg){try{const AppP=reg('App');AppP.addListener('backButton',()=>{if(!$('#modal').hidden)$('#modal').hidden=true;else if(document.body.classList.contains('set'))closeSet();else AppP.exitApp()})}catch(e){}}
 
+if(native){try{const pr=document.createElement('div');pr.style.cssText='position:fixed;visibility:hidden;padding-top:var(--st);padding-bottom:var(--sb)';document.body.append(pr);const cs=getComputedStyle(pr);
+ if(parseFloat(cs.paddingTop)<1)document.documentElement.style.setProperty('--st','34px');
+ if(parseFloat(cs.paddingBottom)<1)document.documentElement.style.setProperty('--sb','44px');pr.remove()}catch(e){}}
 if(!msgs.length)fresh();else renderAll();
 if(!st.key){warn('Langkah pertama: masukkan kunci Gemini gratis di Pengaturan.',true)}
 }
