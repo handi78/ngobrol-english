@@ -1,0 +1,7 @@
+{
+  "appId": "id.handi.ngobrolenglish",
+  "appName": "Ngobrol English",
+  "webDir": "www",
+  "android": { "adjustMarginsForEdgeToEdge": "auto" },
+  "plugins": { "CapacitorHttp": { "enabled": true } }
+}
