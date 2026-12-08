@@ -74,6 +74,8 @@ input[type=range]{width:140px;accent-color:var(--acc)}input[type=checkbox]{width
     </select>
     <button class="btn" id="testKey" type="button" style="margin-top:8px;width:100%">Simpan &amp; tes kunci</button>
     <div class="keyok" id="keyok"></div>
+    <button class="btn" id="diagBtn" type="button" style="margin-top:8px;width:100%">Diagnosa koneksi</button>
+    <div id="diag" style="font-size:13px;margin-top:6px;display:grid;gap:4px"></div>
   </div>
   <h3>Pilih tutor</h3><button class="btn" id="addTutor" type="button" style="width:100%;margin-bottom:10px;border-style:dashed;font-weight:600">+ Buat tutor sendiri</button><div class="tfilter" id="tfilter"></div><div class="tutors" id="tutors"></div>
   <div class="ctf" id="ctf" hidden><b>Tutor buatanmu</b>
@@ -257,7 +259,7 @@ function renderSettings(){
  $('#custom').hidden=st.scen!=='custom';$('#custom').value=st.custom;
  $('#rate').value=st.rate;$('#auto').checked=st.auto;$('#autoSend').checked=st.autoSend;$('#showId').checked=st.showId;
  const t=T();$('#bigFace').innerHTML=face(t);$('#tName').textContent=t.name;$('#tScen').textContent=t.role+' · '+(S().id==='custom'?'Topik: '+topic():S().t);
- $('#engine').textContent=APPVER+' · jaringan: '+(HTTP?'native':'web')+' · '+(TTS?'Suara & mic: Android':native?'Plugin suara belum termuat':(window.speechSynthesis?'Suara: browser':'Suara tidak tersedia'));
+ $('#engine').textContent=APPVER+' · koneksi: '+(st.transport?TRANSPORTS[st.transport].label:'otomatis')+' · '+(TTS?'Suara & mic: Android':native?'Plugin suara belum termuat':(window.speechSynthesis?'Suara: browser':'Suara tidak tersedia'));
 }
 function renderStats(){
  let n=0;const d=new Date();if(!stats.days.includes(ymd(d)))d.setDate(d.getDate()-1);while(stats.days.includes(ymd(d))){n++;d.setDate(d.getDate()-1)}
@@ -306,14 +308,9 @@ function stopAll(){try{TTS&&TTS.stop().catch(()=>{})}catch(e){}try{window.speech
 
 /* ---------- otak tutor: Gemini ---------- */
 const TIMEOUT=25000;let aiModel='';
-const APPVER='v8';
+const APPVER='v9';
 const HTTP=!native?null:(window.capacitorExports&&window.capacitorExports.CapacitorHttp)?window.capacitorExports.CapacitorHttp:(Cap&&Cap.nativePromise)?{request:o=>Cap.nativePromise('CapacitorHttp','request',o)}:null;
-const withTimeout=p=>Promise.race([p,new Promise((_,rej)=>setTimeout(()=>rej({code:'timeout'}),TIMEOUT))]);
-async function getJSON(url,key){
- if(HTTP){const r=await withTimeout(HTTP.request({url,method:'GET',headers:{'x-goog-api-key':key},connectTimeout:15000,readTimeout:TIMEOUT,responseType:'text'}));
-  let d=r.data;if(typeof d==='string'){try{d=JSON.parse(d)}catch(e){d={}}}return{ok:r.status>=200&&r.status<300,status:r.status,json:d||{}}}
- const r=await withTimeout(fetch(url,{headers:{'x-goog-api-key':key}}));let d={};try{d=await r.json()}catch(e){}return{ok:r.ok,status:r.status,json:d}
-}
+const withTimeout=(p,ms)=>Promise.race([p,new Promise((_,rej)=>setTimeout(()=>rej({code:'timeout'}),ms||TIMEOUT))]);
 async function pickModel(key){
  const r=await getJSON('https://generativelanguage.googleapis.com/v1beta/models?pageSize=200',key);
  const msg=(r.json&&r.json.error&&r.json.error.message)||'';
@@ -331,16 +328,38 @@ async function pickModel(key){
   if(!MODELS.includes(st.model))st.model=MODELS[0];sel.value=st.model;save('ne_models',MODELS);persist()}
  return{count:names.length,chosen:st.model};
 }
-async function postJSON(url,key,body){
- const headers={'Content-Type':'application/json','x-goog-api-key':key};
- if(HTTP){
-  const r=await withTimeout(HTTP.request({url,method:'POST',headers,data:JSON.stringify(body),connectTimeout:15000,readTimeout:TIMEOUT,responseType:'text'}));
-  let d=r.data;if(typeof d==='string'){try{d=JSON.parse(d)}catch(e){d={}}}
-  return{ok:r.status>=200&&r.status<300,status:r.status,json:d}
+const withKey=(url,key)=>url+(url.includes('?')?'&':'?')+'key='+encodeURIComponent(key);
+const parseBody=d=>{if(typeof d==='string'){try{return JSON.parse(d)}catch(e){return{}}}return d||{}};
+const TRANSPORTS={
+ simple:{label:'Web langsung',run:async(method,url,key,body,ms)=>{const o={method};if(body){o.body=JSON.stringify(body);o.headers={'Content-Type':'text/plain'}}const r=await withTimeout((window.CapacitorWebFetch||fetch).call(window,withKey(url,key),o),ms);let d={};try{d=await r.json()}catch(e){}return{ok:r.ok,status:r.status,json:d}}},
+ native:{label:'Native Android',run:async(method,url,key,body,ms)=>{if(!HTTP)throw new Error('tidak tersedia');const o={url:withKey(url,key),method,connectTimeout:ms,readTimeout:ms,responseType:'text',headers:{}};if(body){o.headers['Content-Type']='application/json';o.data=body}const r=await withTimeout(HTTP.request(o),ms+1000);return{ok:r.status>=200&&r.status<300,status:r.status,json:parseBody(r.data)}}},
+ webjson:{label:'Web JSON',run:async(method,url,key,body,ms)=>{const o={method,headers:{'x-goog-api-key':key}};if(body){o.body=JSON.stringify(body);o.headers['Content-Type']='application/json'}const r=await withTimeout((window.CapacitorWebFetch||fetch).call(window,url,o),ms);let d={};try{d=await r.json()}catch(e){}return{ok:r.ok,status:r.status,json:d}}}
+};
+const TORDER=['simple','native','webjson'];
+async function callAPI(method,url,key,body){
+ const order=st.transport&&TRANSPORTS[st.transport]?[st.transport]:TORDER;let lastErr;
+ for(const t of order){try{const r=await TRANSPORTS[t].run(method,url,key,body,TIMEOUT);if(!st.transport&&r.status){st.transport=t;persist()}return r}catch(e){lastErr=e}}
+ throw lastErr||{code:'offline'};
+}
+const getJSON=(url,key)=>callAPI('GET',url,key);
+const postJSON=(url,key,body)=>callAPI('POST',url,key,body);
+async function diagnose(){
+ const key=(st.key||'').trim(),out=$('#diag');out.innerHTML='';if(!key){out.textContent='Isi kunci API dulu.';return}
+ const line=t=>{const d=el('div');d.textContent=t;out.append(d);return d};
+ const M=st.model||MODELS[0];let best=null;
+ for(const t of TORDER){
+  const L=line(TRANSPORTS[t].label+': mengetes…');const t0=Date.now();
+  try{const g=await TRANSPORTS[t].run('GET','https://generativelanguage.googleapis.com/v1beta/models?pageSize=5',key,null,12000);
+   const s1='daftar model HTTP '+g.status+' ('+((Date.now()-t0)/1000).toFixed(1)+' dtk)';L.textContent=TRANSPORTS[t].label+': '+s1+'; tes jawaban…';
+   const t1=Date.now();const p=await TRANSPORTS[t].run('POST',`https://generativelanguage.googleapis.com/v1beta/models/${M}:generateContent`,key,{contents:[{role:'user',parts:[{text:'Reply with the single word: ok'}]}]},20000);
+   const txt=(((p.json.candidates||[])[0]||{}).content||{parts:[]}).parts.map(x=>x.text||'').join('').trim();
+   const em=(p.json.error&&p.json.error.message)||'';
+   L.textContent=TRANSPORTS[t].label+': '+s1+'; jawaban HTTP '+p.status+' ('+((Date.now()-t1)/1000).toFixed(1)+' dtk) '+(txt?'"'+txt.slice(0,20)+'" ✓':em.slice(0,90));
+   if(p.ok&&txt&&!best)best=t;
+  }catch(e){L.textContent=TRANSPORTS[t].label+': GAGAL — '+String(e&&(e.code==='timeout'?'tidak ada respons':e.message||e.errorMessage||e.code)||e).slice(0,120)}
  }
- const r=await withTimeout(fetch(url,{method:'POST',headers,body:JSON.stringify(body)}));
- let d={};try{d=await r.json()}catch(e){}
- return{ok:r.ok,status:r.status,json:d}
+ if(best){st.transport=best;persist();$('#engine').textContent=APPVER+' · koneksi: '+TRANSPORTS[best].label;line('→ Dipakai: '+TRANSPORTS[best].label+'. Silakan mulai ngobrol!').style.fontWeight='600';warn('')}
+ else line('→ Semua cara gagal. Kirim screenshot bagian ini ke Claude.').style.fontWeight='600';
 }
 function parseJSON(t){t=String(t||'').trim();const a=t.indexOf('{'),b=t.lastIndexOf('}');if(a<0||b<a)throw{code:'bad_json'};return JSON.parse(t.slice(a,b+1))}
 async function askAI(prompt){
@@ -463,6 +482,7 @@ $('#testKey').onclick=async()=>{st.key=$('#apiKey').value.trim();persist();const
  t0=Date.now();
  try{const r=await askAI('Return ONLY JSON {"ok":true}');k.textContent='Kunci berfungsi. Siap ngobrol! ('+aiModel+', '+((Date.now()-t0)/1000).toFixed(1)+' dtk)';warn('')}
  catch(e){k.textContent='Langkah 2 (jawaban '+aiModel+') '+fail(e)}};
+$('#diagBtn').onclick=()=>{st.key=$('#apiKey').value.trim();persist();diagnose()};
 $('#model').onchange=e=>{st.model=e.target.value;persist()};
 $('#addTutor').onclick=()=>{const f=$('#ctf');if(!f.hidden&&st.tutor!=='custom'){f.hidden=true;return}f.hidden=false;$('#ctName').focus()};
 $('#tutors').onclick=e=>{const b=e.target.closest('[data-t]');if(!b)return;st.tutor=b.dataset.t;fresh()};
