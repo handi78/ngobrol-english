@@ -256,7 +256,7 @@ function renderSettings(){
  $('#custom').hidden=st.scen!=='custom';$('#custom').value=st.custom;
  $('#rate').value=st.rate;$('#auto').checked=st.auto;$('#autoSend').checked=st.autoSend;$('#showId').checked=st.showId;
  const t=T();$('#bigFace').innerHTML=face(t);$('#tName').textContent=t.name;$('#tScen').textContent=t.role+' · '+(S().id==='custom'?'Topik: '+topic():S().t);
- $('#engine').textContent=TTS?'Suara & mic: Android':native?'Plugin suara belum termuat':(window.speechSynthesis?'Suara: browser':'Suara tidak tersedia');
+ $('#engine').textContent=APPVER+' · jaringan: '+(HTTP?'native':'web')+' · '+(TTS?'Suara & mic: Android':native?'Plugin suara belum termuat':(window.speechSynthesis?'Suara: browser':'Suara tidak tersedia'));
 }
 function renderStats(){
  let n=0;const d=new Date();if(!stats.days.includes(ymd(d)))d.setDate(d.getDate()-1);while(stats.days.includes(ymd(d))){n++;d.setDate(d.getDate()-1)}
@@ -305,7 +305,8 @@ function stopAll(){try{TTS&&TTS.stop().catch(()=>{})}catch(e){}try{window.speech
 
 /* ---------- otak tutor: Gemini ---------- */
 const TIMEOUT=25000;let aiModel='';
-const HTTP=native&&window.capacitorExports?window.capacitorExports.CapacitorHttp:null;
+const APPVER='v7';
+const HTTP=!native?null:(window.capacitorExports&&window.capacitorExports.CapacitorHttp)?window.capacitorExports.CapacitorHttp:(Cap&&Cap.nativePromise)?{request:o=>Cap.nativePromise('CapacitorHttp','request',o)}:null;
 const withTimeout=p=>Promise.race([p,new Promise((_,rej)=>setTimeout(()=>rej({code:'timeout'}),TIMEOUT))]);
 async function postJSON(url,key,body){
  const headers={'Content-Type':'application/json','x-goog-api-key':key};
@@ -325,7 +326,7 @@ async function askAI(prompt){
  for(const m of order){
   aiModel=m;let res;
   try{res=await postJSON(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`,key,{contents:[{role:'user',parts:[{text:prompt}]}],generationConfig:{responseMimeType:'application/json',temperature:0.8,maxOutputTokens:1200}})}
-  catch(e){if(e&&e.code==='timeout'){last={code:'timeout',message:m};if(++tos>=2)break;continue}throw{code:'offline',message:String(e&&e.message||e||'')}}
+  catch(e){if(e&&e.code==='timeout'){last={code:'timeout',message:m};if(++tos>=2)break;continue}throw{code:'offline',message:(HTTP?'native: ':'web: ')+String(e&&(e.message||e.errorMessage)||JSON.stringify(e)||'')}}
   if(res.ok){const j=res.json||{};const txt=((j.candidates&&j.candidates[0]&&j.candidates[0].content&&j.candidates[0].content.parts)||[]).map(p=>p.text||'').join('');
    if(m!==st.model){st.model=m;persist();$('#model').value=m}return parseJSON(txt)}
   const msg=(res.json&&res.json.error&&res.json.error.message)||'';
