@@ -1,6 +1,14 @@
 <!DOCTYPE html>
 <html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Ngobrol English</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Ngobrol English">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#ffd23f">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -55,6 +63,7 @@ aside h3{font-size:17px;margin:20px 0 10px}
 input[type=range]{width:140px;accent-color:var(--acc)}input[type=checkbox]{width:22px;height:22px;accent-color:var(--acc);flex:none}
 .vocab{list-style:none;padding:0;margin:0;font-size:14px}.vocab li{padding:7px 0;border-bottom:1px dashed var(--line)}.vocab b{font-weight:600}.vocab span{color:var(--mut)}
 .note{font-size:13px;color:var(--mut);margin-top:16px}
+.ioshint{margin-top:12px;padding:12px 14px;border-radius:14px;border:1.5px dashed var(--acc);font-size:14px}
 .credit{display:flex;gap:12px;align-items:center;margin-top:18px;padding:14px;border-radius:14px;background:var(--card);font-size:14px;line-height:1.45}.credit svg{width:44px;height:44px;flex:none}.credit .cm{color:var(--mut);font-size:13px}
 .logby{align-self:center;font-size:12px;color:var(--mut);margin-bottom:2px}
 .btn{border:1.5px solid var(--line);background:var(--card);border-radius:12px;padding:10px 14px;font-size:14px;min-height:44px;font-weight:500}
@@ -79,6 +88,7 @@ input[type=range]{width:140px;accent-color:var(--acc)}input[type=checkbox]{width
     <button class="btn" id="diagBtn" type="button" style="margin-top:8px;width:100%">Diagnosa koneksi</button>
     <div id="diag" style="font-size:13px;margin-top:6px;display:grid;gap:4px"></div>
   </div>
+  <div class="ioshint" id="iosHint" hidden><b>Pasang di iPhone:</b> ketuk tombol <b>Share</b> (kotak dengan panah ke atas) di Safari, lalu pilih <b>Add to Home Screen / Tambahkan ke Layar Utama</b>.</div>
   <h3>Pilih tutor</h3><button class="btn" id="addTutor" type="button" style="width:100%;margin-bottom:10px;border-style:dashed;font-weight:600">+ Buat tutor sendiri</button><div class="tfilter" id="tfilter"></div><div class="tutors" id="tutors"></div>
   <div class="ctf" id="ctf" hidden><b>Tutor buatanmu</b>
     <label>Nama<input class="field" id="ctName" placeholder="mis. Alex"></label>
@@ -304,14 +314,17 @@ function speak(text,rate){
  const r=rate||+st.rate,pitch=PITCH[T().voice]||1;stopAll();
  if(TTS){ringOn(true);TTS.speak({text,lang:'en-US',rate:r,pitch,volume:1,category:'playback'}).then(()=>ringOn(false)).catch(e=>{ringOn(false);const m=String(e&&e.message||e||'');if(!/interrupt|stop|flush/i.test(m))warn('Suara gagal diputar. Pastikan "Speech Services by Google" terpasang dan volume media tidak nol. ('+m+')')});return}
  try{const ss=window.speechSynthesis;if(!ss){warn('Suara tidak tersedia di perangkat ini.');return}
-  const u=new SpeechSynthesisUtterance(text);u.lang='en-US';u.rate=r;u.pitch=pitch;
+  const u=new SpeechSynthesisUtterance(text);u.lang='en-US';u.rate=r;u.pitch=pitch;const v=pickVoice();if(v)u.voice=v;
   u.onstart=()=>ringOn(true);u.onend=()=>ringOn(false);u.onerror=()=>ringOn(false);ss.speak(u)}catch(e){warn('Suara tidak bisa diputar.')}
 }
+function pickVoice(){try{const vs=speechSynthesis.getVoices().filter(v=>/^en[-_]/i.test(v.lang));return vs.find(v=>/en[-_]US/i.test(v.lang)&&/samantha|google|natural|premium|enhanced/i.test(v.name))||vs.find(v=>/en[-_]US/i.test(v.lang))||vs[0]||null}catch(e){return null}}
+let ttsUnlocked=false;
+document.addEventListener('click',()=>{if(ttsUnlocked||TTS||!window.speechSynthesis)return;ttsUnlocked=true;try{const u=new SpeechSynthesisUtterance(' ');u.volume=0;speechSynthesis.speak(u)}catch(e){}},true);
 function stopAll(){try{TTS&&TTS.stop().catch(()=>{})}catch(e){}try{window.speechSynthesis&&speechSynthesis.cancel()}catch(e){}$('#ring').classList.remove('on')}
 
 /* ---------- otak tutor: Gemini ---------- */
 const TIMEOUT=25000;let aiModel='';
-const APPVER='v12';
+const APPVER='v13';
 const HTTP=!native?null:(window.capacitorExports&&window.capacitorExports.CapacitorHttp)?window.capacitorExports.CapacitorHttp:(Cap&&Cap.nativePromise)?{request:o=>Cap.nativePromise('CapacitorHttp','request',o)}:null;
 const withTimeout=(p,ms)=>Promise.race([p,new Promise((_,rej)=>setTimeout(()=>rej({code:'timeout'}),ms||TIMEOUT))]);
 async function pickModel(key){
@@ -476,10 +489,12 @@ async function micClick(){
  if(WSR){
   if(listening){try{wrec&&wrec.stop()}catch(e){}return}
   stopAll();base=$('#inp').value.trim()?$('#inp').value.trim()+' ':'';
-  wrec=new WSR();wrec.lang='en-US';wrec.interimResults=true;wrec.continuous=false;
-  wrec.onresult=ev=>{let s='';for(const r of ev.results)s+=r[0].transcript;$('#inp').value=base+s};
-  wrec.onend=()=>{if(listening)finishListening()};wrec.onerror=ev=>{micUI(false);if(ev.error==='not-allowed')warn('Akses mikrofon ditolak.')};
-  try{wrec.start();micUI(true)}catch(e){micUI(false)}
+  let fin='',silent=null;const arm=()=>{clearTimeout(silent);silent=setTimeout(()=>{try{wrec.stop()}catch(e){}},4500)};
+  wrec=new WSR();wrec.lang='en-US';wrec.interimResults=true;wrec.continuous=true;
+  wrec.onresult=ev=>{let interim='';for(let i=ev.resultIndex;i<ev.results.length;i++){const r=ev.results[i];if(r.isFinal)fin+=(fin?' ':'')+r[0].transcript.trim();else interim+=r[0].transcript}$('#inp').value=base+fin+(interim?' '+interim:'');arm()};
+  wrec.onend=()=>{clearTimeout(silent);if(listening)finishListening()};
+  wrec.onerror=ev=>{clearTimeout(silent);micUI(false);if(ev.error==='not-allowed'||ev.error==='service-not-allowed')warn('Akses mikrofon/pengenal suara ditolak. Izinkan mic untuk Safari, atau pakai tombol mic di keyboard iPhone.');else if(ev.error==='no-speech')warn('Suaramu belum terdengar. Tekan mic dan coba lagi.')};
+  try{wrec.start();micUI(true);arm()}catch(e){micUI(false)}
  }
 }
 if(!SR&&!WSR){$('#mic').hidden=true;$('#mnote').textContent=native?'Mic belum siap (plugin tidak termuat). Sementara pakai mic di keyboard HP.':'Mic tidak tersedia di sini. Ketik jawabanmu, atau pakai mic di keyboard HP.'}
@@ -520,6 +535,7 @@ if(native){try{const pr=document.createElement('div');pr.style.cssText='position
  if(parseFloat(cs.paddingTop)<1)document.documentElement.style.setProperty('--st','34px');
  if(parseFloat(cs.paddingBottom)<1)document.documentElement.style.setProperty('--sb','44px');pr.remove()}catch(e){}}
 $('#credVer').textContent=APPVER;
+try{const iOS=/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);const standalone=window.navigator.standalone||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);if(iOS&&!standalone&&!native)$('#iosHint').hidden=false}catch(e){}
 if(!msgs.length)fresh();else renderAll();
 if(!st.key){warn('Langkah pertama: masukkan kunci Gemini gratis di Pengaturan.',true)}
 }
