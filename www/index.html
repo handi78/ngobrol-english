@@ -172,6 +172,7 @@ main{display:flex;flex-direction:column;height:100vh;height:100dvh;min-height:52
     <div class="who"><h2 id="tName">Maya</h2><p><span id="tScen"></span> · <span class="status" id="status">Siap ngobrol</span></p></div>
     <div class="acts"><button class="btn" id="setBtn">Pengaturan</button><button class="btn" id="newBtn">Mulai baru</button><button class="btn pri" id="endBtn">Selesai &amp; nilai</button></div>
   </div>
+  <button class="planbar" id="planBar" type="button"></button>
   <div class="warn" id="warn" hidden><span id="warnText"></span><button id="warnBtn" hidden>Atur kunci</button></div>
   <div id="log" aria-live="polite"></div>
 
@@ -221,6 +222,22 @@ textarea#inp{flex:1;resize:none;border:1.5px solid var(--line);border-radius:16p
 .bar{height:12px;border-radius:6px;background:var(--line);overflow:hidden}.bar i{display:block;height:100%;background:var(--acc);border-radius:6px}
 .meter b{text-align:right}
 .sheet h3{font-size:18px;margin:18px 0 8px}.sheet ul{padding-left:18px;margin:0}.sheet li{margin:6px 0}
+.planbar{display:flex;align-items:center;gap:10px;width:calc(100% - 2*max(2vw,16px));margin:10px max(2vw,16px) 0;padding:8px 12px;border:1.5px solid var(--line);border-radius:14px;background:var(--card);text-align:left;font-size:14px;min-height:48px}
+.planbar b{font-weight:600}.planbar .pb-t{flex:1;line-height:1.3}.planbar .pb-go{color:var(--acc);font-weight:600;flex:none}
+.pring{flex:none;display:block}.pring circle{fill:none;stroke-width:5}.pring .bg{stroke:var(--line)}.pring .fg{stroke:var(--acc);stroke-linecap:round;transform:rotate(-90deg);transform-origin:50% 50%;transition:stroke-dashoffset .4s}
+.pring text{font:600 11px Inter,sans-serif;fill:var(--ink)}
+.lvbadge{display:inline-block;background:var(--sun);color:var(--sunInk);border-radius:10px;padding:4px 10px;font:600 22px Fredoka,sans-serif;margin-right:8px}
+.pform .chips{margin-bottom:6px}
+.ms{list-style:none;padding:0!important;margin:0}.ms li{border:1.5px solid var(--line);border-radius:14px;padding:10px 12px;margin:8px 0!important}
+.ms .mt{display:flex;gap:8px;align-items:flex-start;justify-content:space-between}.ms .mt b{font-weight:600}
+.ms .when{font-size:13px;color:var(--mut)}.ms .ready{color:#1f8a4c;font-weight:600}.ms .done b{text-decoration:line-through;color:var(--mut)}
+.ms .bar{height:8px;margin:8px 0 6px}.ms .row2{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:13px}
+.ms .row2 .btn{padding:6px 12px;min-height:36px;font-size:13px}
+.ptab{width:100%;border-collapse:collapse;font-size:14px}.ptab td,.ptab th{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left}.ptab tr.me td{font-weight:600;background:light-dark(#fff8dc,#2a2408)}
+.week{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;align-items:end;height:84px;margin-top:6px}
+.week div{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;font-size:11px;color:var(--mut);gap:3px}
+.week i{display:block;width:70%;border-radius:5px 5px 2px 2px;background:var(--acc);min-height:2px}.week i.lo{background:color-mix(in srgb,var(--acc) 40%,var(--line))}
+.pnote{font-size:13px;color:var(--mut);margin:8px 0 0}
 </style>
 <div class="modal" id="modal" hidden><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="mTitle"><h2 id="mTitle">Hasil sesi</h2><div id="mBody"></div><div class="acts" style="margin-top:20px"><button class="btn" id="mClose">Tutup</button><button class="btn pri" id="mNew">Latihan lagi</button></div></div></div>
 
@@ -257,7 +274,23 @@ const SCENS=[
  {id:'present',t:'Presentasi & tanya jawab',brief:'Q&A after the learner presented results to directors or investors; ask probing but polite questions',open:"Thank you for the presentation. Could you walk me through the key numbers again?",oid:'Terima kasih atas presentasinya. Bisa jelaskan lagi angka-angka utamanya?'},
  {id:'travel',t:'Hotel & bandara',brief:'travel situations; you play hotel receptionist, airline staff or taxi driver',open:"Good evening, welcome to the hotel. Do you have a reservation with us?",oid:'Selamat malam, selamat datang di hotel. Apakah Anda sudah reservasi?'},
  {id:'food',t:'Restoran',brief:'ordering food in a restaurant; you are the waiter',open:"Hi there! Are you ready to order, or do you need a few more minutes?",oid:'Halo! Sudah siap pesan, atau butuh waktu beberapa menit lagi?'},
- {id:'custom',t:'Topik sendiri',brief:'',open:'',oid:''}];
+ {id:'port_info',t:'Pelabuhan: info & tiket',brief:'at an Indonesian ferry port; you are a foreign tourist and the learner is a port or ferry staff member. Ask about tickets, fares, schedules, the boarding gate, luggage and how long the crossing takes. Ask one thing at a time',open:"Excuse me, is this where I buy a ferry ticket to Bali? I'm travelling with my wife and our car.",oid:'Permisi, apakah di sini tempat beli tiket kapal ke Bali? Saya bepergian dengan istri dan mobil kami.'},
+ {id:'port_delay',t:'Kapal terlambat & keluhan',brief:'at a ferry port; you are an upset foreign passenger whose ferry is delayed and the learner is the ferry company staff. Complain politely but firmly; calm down gradually when the learner apologises, explains clearly and offers solutions',open:"Excuse me, our ferry was supposed to leave an hour ago. Nobody has told us anything. What is going on?",oid:'Permisi, kapal kami seharusnya berangkat sejam yang lalu. Tidak ada yang memberi tahu kami. Ada apa sebenarnya?'},
+ {id:'safety',t:'Kapal: briefing keselamatan',brief:'on board a ferry; the learner is crew giving a safety briefing to foreign passengers. You are a passenger asking about life jackets, muster stations, lifeboats, what to do in an emergency, and rules on deck',open:"Hi, this is my first time on a ferry here. Where are the life jackets, and what should we do if there is an emergency?",oid:'Hai, ini pertama kali saya naik kapal feri di sini. Di mana pelampungnya, dan apa yang harus kami lakukan jika ada keadaan darurat?'},
+ {id:'partner',t:'Rapat mitra asing',brief:'a business meeting; you are a foreign partner or investor and the learner represents an Indonesian ferry and port company. Discuss operations, routes, port development, financing and cooperation; ask probing but polite questions',open:"Thanks for meeting with us today. Could you give us a quick overview of your ferry operations and your plans for next year?",oid:'Terima kasih sudah bertemu dengan kami hari ini. Bisa beri gambaran singkat tentang operasional kapal Anda dan rencana tahun depan?'},
+ {id:'custom',t:'Topik sendiri',brief:'',open:'',oid:''},
+ {id:'test',hidden:true,t:'Tes level',brief:'',open:"Let's find your English level. I'll ask four short questions. Just answer naturally, there are no wrong answers. First: could you introduce yourself and tell me about your job?",oid:'Yuk kita cari tahu level bahasa Inggrismu. Aku akan bertanya empat pertanyaan singkat. Jawab saja dengan santai, tidak ada jawaban yang salah. Pertama: perkenalkan dirimu dan ceritakan pekerjaanmu.'}];
+const TESTQ=[["What did you do last weekend, or on your last holiday?","Apa yang kamu lakukan akhir pekan lalu, atau saat liburan terakhirmu?"],["Can you describe a problem you solved at work, and how you solved it?","Bisa ceritakan masalah yang pernah kamu selesaikan di tempat kerja, dan bagaimana caranya?"],["Last one: in your opinion, how could ferry or public transport services in Indonesia be improved? Why?","Terakhir: menurutmu, bagaimana layanan kapal feri atau transportasi umum di Indonesia bisa diperbaiki? Kenapa?"]];
+const ACKS=[["Thank you.","Terima kasih."],["Great, thanks.","Bagus, terima kasih."],["Okay, got it.","Oke, saya paham."]];
+const GOALS={
+ umum:{t:'Ngobrol sehari-hari',ms:[['Perkenalan diri 1 menit tanpa macet','free'],['Small talk 3 menit dengan orang asing','daily'],['Bercerita pengalaman 5 menit','daily'],['Diskusi topik umum 10 menit','free']]},
+ interview:{t:'Wawancara kerja',ms:[['Perkenalan diri profesional 1 menit','interview'],['Menjawab 5 pertanyaan wawancara umum','interview'],['Jawaban pola STAR untuk 3 pengalaman','interview'],['Simulasi wawancara penuh 15 menit','interview']]},
+ meeting:{t:'Rapat kantor',ms:[['Memberi update singkat di rapat','meeting'],['Menyampaikan pendapat, setuju & tidak setuju dengan sopan','meeting'],['Bertanya & meminta klarifikasi','partner'],['Memimpin rapat singkat','meeting']]},
+ present:{t:'Presentasi',ms:[['Membuka presentasi dengan percaya diri','present'],['Menjelaskan angka & grafik','present'],['Menjawab pertanyaan audiens','present'],['Presentasi 10 menit + tanya jawab','present']]},
+ port:{t:'Layanan pelabuhan & kapal',ms:[['Menyapa penumpang & memberi arah','port_info'],['Menjelaskan jadwal, tiket & tarif','port_info'],['Menangani keterlambatan & keluhan','port_delay'],['Briefing keselamatan & situasi darurat','safety']]}};
+const MS_HRS=[2.5,10,22,90];
+const CEFR={A1:{t:'Pemula awal',next:'A2',h:100,f:1.6,lv:'b'},A2:{t:'Pemula',next:'B1',h:180,f:1.3,lv:'b'},B1:{t:'Menengah',next:'B2',h:200,f:1,lv:'i'},B2:{t:'Menengah atas',next:'C1',h:250,f:.7,lv:'i'},C1:{t:'Mahir',next:'C2',h:300,f:.5,lv:'a'},C2:{t:'Mahir sekali',next:null,h:0,f:.4,lv:'a'}};
+const MINOPTS=[5,10,15,30,60];
 const LEVELS=[{id:'b',t:'Pemula',d:'beginner (A2): very simple words, short sentences, speak slowly'},{id:'i',t:'Menengah',d:'intermediate (B1-B2): everyday natural English'},{id:'a',t:'Mahir',d:'advanced (C1): rich vocabulary, idioms, nuanced ideas'}];
 const MODELS=['gemini-3.5-flash-lite','gemini-3.6-flash','gemini-flash-lite-latest','gemini-flash-latest'];
 try{const sm=JSON.parse(localStorage.getItem('ne_models'));if(Array.isArray(sm)&&sm.length)MODELS.splice(0,MODELS.length,...sm)}catch(e){}
@@ -422,7 +455,7 @@ function renderSettings(){
  $('#tutors').innerHTML=TUTORS.filter(t=>tcat==='Semua'||t.cat===tcat).map(t=>`<button class="tbtn" data-t="${t.id}" aria-pressed="${t.id===st.tutor}">${face(t)}<b>${t.name}</b><small>${t.role}</small></button>`).join('')+(st.ctStyle?`<button class="tbtn" data-t="custom" aria-pressed="${st.tutor==='custom'}">${face(Object.assign({},T(),st.tutor==='custom'?{}:{id:'custom',name:st.ctName||'Alex',gender:st.ctGender==='m'?'m':'f',bg:'#7a8291',skin:'#e2b08a',hair:'#2a1d14',shirt:'#3d5a80',style2:st.ctGender==='m'?'short':'long',g:0,beard:0}))}<b>${esc((st.ctName||'Alex').slice(0,20))}</b><small>Tutor buatanmu</small></button>`:'');
  $('#addTutor').textContent=st.tutor==='custom'?'Ubah tutor buatanmu':'+ Buat tutor sendiri';
  $('#ctf').hidden=st.tutor!=='custom';$('#ctName').value=st.ctName||'';$('#ctStyle').value=st.ctStyle||'';$('#ctGender').value=st.ctGender||'f';
- $('#scens').innerHTML=SCENS.map(s=>`<button class="chip" data-s="${s.id}" aria-pressed="${s.id===st.scen}">${s.t}</button>`).join('');
+ $('#scens').innerHTML=SCENS.filter(s=>!s.hidden).map(s=>`<button class="chip" data-s="${s.id}" aria-pressed="${s.id===st.scen}">${s.t}</button>`).join('');
  $('#levels').innerHTML=LEVELS.map(l=>`<button data-l="${l.id}" aria-pressed="${l.id===st.lv}">${l.t}</button>`).join('');
  $('#custom').hidden=st.scen!=='custom';$('#custom').value=st.custom;
  $('#rate').value=st.rate;$('#auto').checked=st.auto;$('#autoSend').checked=st.autoSend;$('#showId').checked=st.showId;
@@ -457,14 +490,14 @@ function renderLog(){
  log.scrollTop=log.scrollHeight;
  const h=$('#hints');h.innerHTML='';if(hints.length){const s=el('span');s.textContent='Bingung? Coba ucapkan:';h.append(s);hints.forEach(x=>{const c=el('button','hint');c.textContent=x;c.onclick=()=>{$('#inp').value=x};h.append(c)})}
 }
-function renderAll(){renderSettings();renderStats();renderLog()}
+function renderAll(){renderSettings();renderStats();renderLog();renderPlanBar()}
 function setStatus(s){$('#status').textContent=s}
 function warn(s,keyBtn){$('#warnText').textContent=s||'';$('#warn').hidden=!s;$('#warnBtn').hidden=!keyBtn}
 function openSet(){document.body.classList.add('set')}
 function closeSet(){document.body.classList.remove('set')}
 
 /* ---------- suara tutor ---------- */
-function ringOn(on){$('#ring').classList.toggle('on',on);setTalking(on);if(!listening&&!busy)setStatus(on?'Berbicara…':'Giliranmu')}
+function ringOn(on){act();$('#ring').classList.toggle('on',on);setTalking(on);if(!listening&&!busy)setStatus(on?'Berbicara…':'Giliranmu')}
 /* ---- pilihan suara pria/wanita ---- */
 let VOICES=[];
 function voiceGender(v){const s=((v.id||'')+' '+(v.name||'')).toLowerCase();if(/female|wanita|perempuan/.test(s))return 'f';
@@ -518,7 +551,7 @@ function stopAll(){try{TTS&&TTS.stop().catch(()=>{})}catch(e){}try{window.speech
 
 /* ---------- otak tutor: Gemini ---------- */
 const TIMEOUT=25000;let aiModel='';
-const APPVER='v15';
+const APPVER='v16';
 const HTTP=!native?null:(window.capacitorExports&&window.capacitorExports.CapacitorHttp)?window.capacitorExports.CapacitorHttp:(Cap&&Cap.nativePromise)?{request:o=>Cap.nativePromise('CapacitorHttp','request',o)}:null;
 const withTimeout=(p,ms)=>Promise.race([p,new Promise((_,rej)=>setTimeout(()=>rej({code:'timeout'}),ms||TIMEOUT))]);
 async function pickModel(key){
@@ -602,14 +635,15 @@ function transcript(){return msgs.map(m=>(m.r==='t'?'Tutor: ':'Learner: ')+m.tex
 async function send(){
  const inp=$('#inp'),text=inp.value.trim();if(!text||busy)return;
  if(!st.key){aiError({code:'no_key'});return}
- stopAll();inp.value='';base='';msgs.push({r:'u',text});hints=[];busy=true;
+ stopAll();act();inp.value='';base='';msgs.push({r:'u',text});hints=[];busy=true;
  const td=ymd(new Date());if(!stats.days.includes(td))stats.days.push(td);stats.days=stats.days.slice(-400);stats.turns++;
  persist();renderLog();renderStats();warn('');
+ if(S().id==='test'){busy=false;testTurn();return}
  const t0=Date.now();setStatus('Sedang berpikir…');const tick=setInterval(()=>{if(!busy){clearInterval(tick);return}setStatus('Sedang berpikir… '+Math.round((Date.now()-t0)/1000)+' dtk')},1000);
  const t=T(),s=S();
  const prompt=`You are ${t.name}, ${t.style}, acting as an English speaking partner in a voice practice app for an adult Indonesian learner.
 Learner level: ${L().d}.
-Scenario: ${s.id==='custom'?'conversation about '+topic():s.brief}. Stay in this role.
+Scenario: ${s.id==='custom'?'conversation about '+topic():s.brief}. Stay in this role.${st.msFocus?'\nPractice goal (in Indonesian): '+st.msFocus+'. Steer the conversation so the learner practises exactly this.':''}
 Rules: reply in natural SPOKEN English, 1-3 short sentences, and end with a question or prompt that keeps the learner talking. Do not lecture inside the reply.
 Check ONLY the learner's last message for grammar, word choice or unnatural phrasing. Ignore punctuation and capitalization (it is speech-to-text). If it is already natural, set correction to null. If the learner used Indonesian words, give the English version as the correction.
 Return ONLY JSON: {"reply":string,"reply_id":string (Indonesian translation of reply),"correction":null or {"better":string (the learner's sentence rewritten naturally),"why":string (one short explanation in Bahasa Indonesia)},"hints":[3 short English sentences the learner could say next],"words":[0-2 items {"w":useful word or phrase from your reply,"m":Indonesian meaning}]}
@@ -625,13 +659,15 @@ ${transcript()}`;
   hints=Array.isArray(r&&r.hints)?r.hints.slice(0,3).map(String):[];
   (Array.isArray(r&&r.words)?r.words:[]).forEach(w=>{if(w&&w.w&&!stats.words.some(x=>x.w.toLowerCase()===String(w.w).toLowerCase()))stats.words.push({w:String(w.w),m:String(w.m||'')})});
   stats.words=stats.words.slice(-200);
-  busy=false;clearInterval(tick);persist();renderLog();renderStats();setStatus('Giliranmu');
+  busy=false;clearInterval(tick);act();persist();renderLog();renderStats();setStatus('Giliranmu');
   if(st.auto)speak(reply);
  }catch(e){busy=false;clearInterval(tick);msgs.pop();stats.turns=Math.max(0,stats.turns-1);persist();renderLog();renderStats();setStatus('Giliranmu');$('#inp').value=text;aiError(e)}
 }
 
 async function evaluate(){
  const n=msgs.filter(m=>m.r==='u').length;
+ if(S().id==='test'){if(n>=2&&!busy)assessLevel();else warn('Jawab minimal 2 pertanyaan tes dulu.');return}
+ $('#mTitle').textContent='Hasil sesi';$('#mNew').hidden=false;
  if(n<2){warn('Ngobrol minimal 2 kalimat dulu sebelum dinilai.');return}
  if(busy)return;stopAll();
  const mb=$('#mBody');mb.innerHTML='<p>Tutor sedang menilai percakapanmu…</p>';$('#modal').hidden=false;
@@ -653,11 +689,92 @@ ${transcript()}`;
  }catch(e){$('#modal').hidden=true;aiError(e)}
 }
 
+
+/* ---------- rencana belajar ---------- */
+let lastAct=0;
+function act(){const now=Date.now();if(lastAct&&now-lastAct<150000){const d=ymd(new Date());stats.mins=stats.mins||{};stats.mins[d]=Math.round(((stats.mins[d]||0)+(now-lastAct)/60000)*100)/100;try{save('ne_stats',stats)}catch(e){}renderPlanBar()}lastAct=now}
+const minsOn=d=>(stats.mins&&stats.mins[d])||0;
+function hoursSince(start){let m=0;const o=stats.mins||{};for(const k in o)if(!start||k>=start)m+=o[k];return m/60}
+const fmtDate=d=>d.toLocaleDateString('id-ID',{day:'numeric',month:'short',year:'numeric'});
+function fmtDur(days){days=Math.max(1,Math.round(days));if(days<14)return days+' hari';if(days<60)return Math.round(days/7)+' minggu';const mo=days/30.4;if(mo<24)return Math.round(mo)+' bulan';return (Math.round(mo/12*10)/10).toString().replace('.',',')+' tahun'}
+function msNeed(i,level){return MS_HRS[i]*((CEFR[level]||CEFR.B1).f)}
+function msInfo(plan){const g=GOALS[plan.goal]||GOALS.umum,done=hoursSince(plan.start),per=plan.mins/60;
+ return g.ms.map((m,i)=>{const need=msNeed(i,plan.level),left=Math.max(0,need-done),days=left/per;const d=new Date();d.setDate(d.getDate()+Math.ceil(days));
+  return {i,t:m[0],scen:m[1],need,done:Math.min(done,need),pct:Math.min(100,Math.round(done/need*100)),ready:left<=0,days,date:d,ok:(plan.done||[]).includes(i)}})}
+function nextLevel(level,mins){const c=CEFR[level]||CEFR.B1;if(!c.next)return null;return {to:c.next,days:c.h*60/mins}}
+function ringSVG(v,max,size){const r=size/2-4,C=2*Math.PI*r,p=Math.min(1,max?v/max:0);return `<svg class="pring" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" aria-hidden="true"><circle class="bg" cx="${size/2}" cy="${size/2}" r="${r}"/><circle class="fg" cx="${size/2}" cy="${size/2}" r="${r}" stroke-dasharray="${C.toFixed(1)}" stroke-dashoffset="${(C*(1-p)).toFixed(1)}"/>${size>=60?`<text x="50%" y="54%" text-anchor="middle">${Math.floor(v)}/${max}</text>`:''}</svg>`}
+function renderPlanBar(){const b=$('#planBar');if(!b)return;
+ if(S().id==='test'){const n=msgs.filter(m=>m.r==='u').length;b.innerHTML=`${ringSVG(n,TESTQ.length+1,34)}<span class="pb-t"><b>Tes level</b> · jawaban ${n}/${TESTQ.length+1}. Jawab dengan suara atau ketik.</span><span class="pb-go">Batal</span>`;return}
+ if(!st.plan){b.innerHTML=st.test?`<span class="pb-t"><b>Level kamu: ${esc(st.test.level)}</b> · simpan rencana belajarmu</span><span class="pb-go">Atur ›</span>`:`<span class="pb-t"><b>Buat rencana belajar</b> · tes level 3 menit, lalu pilih tujuan & waktu per hari</span><span class="pb-go">Mulai ›</span>`;return}
+ const p=st.plan,today=minsOn(ymd(new Date())),nx=msInfo(p).find(m=>!m.ok);
+ b.innerHTML=`${ringSVG(today,p.mins,34)}<span class="pb-t"><b>Hari ini ${Math.floor(today)}/${p.mins} menit</b>${today>=p.mins?' · target tercapai!':''}<br>${nx?(nx.ready?'Siap diuji: ':'Berikutnya: ')+esc(nx.t)+(nx.ready?'':' (±'+fmtDate(nx.date)+')'):'Semua target tercapai, saatnya tes ulang'}</span><span class="pb-go">Rencana ›</span>`}
+function startTest(){if(!st.key){aiError({code:'no_key'});return}if(S().id!=='test')st.prevScen=st.scen;st.scen='test';st.msFocus='';$('#modal').hidden=true;fresh()}
+function cancelTest(){st.scen=st.prevScen&&st.prevScen!=='test'?st.prevScen:'free';fresh()}
+function testTurn(){const n=msgs.filter(m=>m.r==='u').length;
+ if(n<=TESTQ.length){const a=ACKS[(n-1)%ACKS.length],q=TESTQ[n-1];const txt=a[0]+' '+q[0];msgs.push({r:'t',text:txt,id:a[1]+' '+q[1]});persist();renderLog();renderPlanBar();setStatus('Giliranmu');if(st.auto)speak(txt);return}
+ msgs.push({r:'t',text:"Thank you! That's all. Let me check your level.",id:'Terima kasih! Sudah selesai. Aku cek levelmu dulu ya.'});persist();renderLog();renderPlanBar();assessLevel()}
+async function assessLevel(){if(busy)return;busy=true;stopAll();
+ const mb=$('#mBody');$('#mTitle').textContent='Hasil tes level';$('#mNew').hidden=true;mb.innerHTML='<p>Sedang menilai level bahasa Inggrismu…</p>';$('#modal').hidden=false;
+ const prompt=`You are a certified English examiner. Estimate the CEFR speaking level of an Indonesian adult from their answers to placement questions. The answers come from speech-to-text: ignore punctuation, capitalization and obvious recognition errors. Judge range of vocabulary, grammar accuracy, ability to give detail and reasons, and length of answers. Very short or Indonesian answers mean a lower level. Be honest; do not inflate.
+Return ONLY JSON: {"level":"A1"|"A2"|"B1"|"B2"|"C1"|"C2","fluency":0-100,"grammar":0-100,"vocabulary":0-100,"summary":string (2 sentences in Bahasa Indonesia explaining the level),"strengths":[1-2 short strings in Bahasa Indonesia],"focus":[2 short strings in Bahasa Indonesia: what to practise first]}
+
+Conversation:
+${transcript()}`;
+ try{const r=await askAI(prompt);busy=false;
+  const level=CEFR[String(r.level||'').toUpperCase()]?String(r.level).toUpperCase():'B1';
+  const sc={f:+r.fluency||0,g:+r.grammar||0,v:+r.vocabulary||0};
+  st.test={level,sc,date:ymd(new Date()),summary:String(r.summary||''),strengths:(r.strengths||[]).map(String),focus:(r.focus||[]).map(String)};
+  st.lv=CEFR[level].lv;
+  if(st.plan){const prev=st.plan.level;st.plan.level=level;st.plan.hist=(st.plan.hist||[]).concat([{d:st.test.date,level,avg:Math.round((sc.f+sc.g+sc.v)/3)}]).slice(-24);st.plan.lastTest=st.test.date;st.test.prev=prev}
+  st.scen=st.prevScen&&st.prevScen!=='test'?st.prevScen:(st.plan?(GOALS[st.plan.goal]||GOALS.umum).ms[0][1]:'free');
+  {const g=greeting();msgs=[{r:'t',text:g.text,id:g.id}];hints=[]}
+  persist();renderTestResult();
+ }catch(e){busy=false;mb.innerHTML='';const p=el('p');p.textContent='Penilaian gagal. Jawabanmu tetap tersimpan, coba nilai lagi.';const btn=el('button','btn pri');btn.textContent='Nilai lagi';btn.onclick=assessLevel;mb.append(p,btn);aiError(e)}}
+function renderTestResult(){const t=st.test,mb=$('#mBody');mb.innerHTML='';
+ const h=el('div');h.innerHTML=`<span class="lvbadge">${esc(t.level)}</span><b>${esc(CEFR[t.level].t)}</b>${t.prev&&t.prev!==t.level?` <span class="pnote">(sebelumnya ${esc(t.prev)})</span>`:''}`;mb.append(h);
+ [['Kelancaran',t.sc.f],['Grammar',t.sc.g],['Kosakata',t.sc.v]].forEach(([lab,v0])=>{const v=Math.max(0,Math.min(100,Math.round(v0)));const row=el('div','meter'),a=el('span'),bar=el('div','bar'),i=el('i'),b=el('b');a.textContent=lab;i.style.width=v+'%';bar.append(i);b.textContent=v;row.append(a,bar,b);mb.append(row)});
+ const p=el('p');p.textContent=t.summary;mb.append(p);
+ const list=(title,arr)=>{if(!arr||!arr.length)return;const h3=el('h3');h3.textContent=title;const ul=el('ul');arr.forEach(x=>{const li=el('li');li.textContent=x;ul.append(li)});mb.append(h3,ul)};
+ list('Kekuatanmu',t.strengths);list('Fokus latihan pertama',t.focus);
+ const n=el('p','pnote');n.textContent='Level tutor otomatis disesuaikan ('+(LEVELS.find(l=>l.id===st.lv)||{}).t+'). Ini perkiraan dari 4 jawaban singkat, bukan sertifikat resmi.';mb.append(n);
+ const acts=el('div','acts');acts.style.marginTop='14px';const b=el('button','btn pri');b.textContent=st.plan?'Lihat rencana belajar':'Lanjut: buat rencana belajar';b.onclick=()=>st.plan?openPlan():openPlanForm(false);acts.append(b);mb.append(acts);
+ renderAll()}
+function openPlanForm(edit){const base=st.plan||{goal:'umum',mins:10};let goal=base.goal,mins=base.mins;const level=(st.plan&&st.plan.level)||(st.test&&st.test.level)||'B1';
+ $('#mTitle').textContent=edit?'Ubah rencana belajar':'Buat rencana belajar';$('#mNew').hidden=true;$('#modal').hidden=false;$('.sheet').scrollTop=0;const mb=$('#mBody');
+ const draw=()=>{const tmp={goal,mins,level,start:(st.plan&&st.plan.start)||ymd(new Date()),done:(st.plan&&st.plan.done)||[]};
+  const nl=nextLevel(level,mins);
+  mb.innerHTML=`<div class="pform"><h3 style="margin-top:0">Tujuan belajarmu</h3><div class="chips" id="pfG">${Object.entries(GOALS).map(([k,g])=>`<button class="chip" data-g="${k}" aria-pressed="${k===goal}">${g.t}</button>`).join('')}</div>
+  <h3>Berapa menit per hari?</h3><div class="chips" id="pfM">${MINOPTS.map(m=>`<button class="chip" data-m="${m}" aria-pressed="${m===mins}">${m} menit</button>`).join('')}</div>
+  <h3>Perkiraan pencapaianmu</h3><ul class="ms">${msInfo(tmp).map(m=>`<li><div class="mt"><b>${esc(m.t)}</b><span class="when">${m.ready?'<span class="ready">siap diuji</span>':'±'+fmtDur(m.days)}</span></div></li>`).join('')}</ul>
+  ${nl?`<p class="pnote">Naik satu level penuh (${level} → ${nl.to}) butuh sekitar ${CEFR[level].h} jam latihan: ±${fmtDur(nl.days)} dengan ${mins} menit/hari.</p>`:''}
+  <div class="acts" style="margin-top:14px"><button class="btn pri" id="pfSave">${edit?'Simpan perubahan':'Mulai rencana ini'}</button></div></div>`;
+  $('#pfG').onclick=e=>{const b=e.target.closest('[data-g]');if(b){goal=b.dataset.g;draw()}};
+  $('#pfM').onclick=e=>{const b=e.target.closest('[data-m]');if(b){mins=+b.dataset.m;draw()}};
+  $('#pfSave').onclick=()=>{const t=st.test||{level,sc:{f:0,g:0,v:0},date:ymd(new Date())};
+   if(st.plan){const changed=st.plan.goal!==goal;st.plan.goal=goal;st.plan.mins=mins;if(changed)st.plan.done=[]}
+   else st.plan={goal,mins,level,start:ymd(new Date()),done:[],lastTest:t.date,hist:[{d:t.date,level,avg:Math.round((t.sc.f+t.sc.g+t.sc.v)/3)}]};
+   const m0=msInfo(st.plan).find(m=>!m.ok)||msInfo(st.plan)[0];st.scen=m0.scen;st.msFocus=m0.t;persist();openPlan();fresh();$('#modal').hidden=false}};
+ draw()}
+function openPlan(){const p=st.plan;if(!p){openPlanForm(false);return}
+ $('#mTitle').textContent='Rencana belajarku';$('#mNew').hidden=true;$('#modal').hidden=false;$('.sheet').scrollTop=0;const mb=$('#mBody');
+ const today=minsOn(ymd(new Date())),ms=msInfo(p),g=GOALS[p.goal]||GOALS.umum,nl=nextLevel(p.level,p.mins);
+ const days=[...Array(7)].map((_,k)=>{const d=new Date();d.setDate(d.getDate()-6+k);return d});const wk=days.map(d=>minsOn(ymd(d))),mx=Math.max(p.mins,...wk);
+ const since=p.lastTest?Math.floor((Date.now()-new Date(p.lastTest+'T00:00:00').getTime())/864e5):99;
+ mb.innerHTML=`<div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap">${ringSVG(today,p.mins,72)}<div><span class="lvbadge">${esc(p.level)}</span><b>${esc(CEFR[p.level].t)}</b><div class="pnote" style="margin-top:4px">Tujuan: ${esc(g.t)} · ${p.mins} menit/hari · total ${Math.round(hoursSince(p.start)*10)/10} jam sejak ${fmtDate(new Date(p.start+'T00:00:00'))}</div></div></div>
+ <h3>7 hari terakhir</h3><div class="week">${wk.map((v,k)=>`<div title="${Math.round(v)} menit"><i class="${v<p.mins?'lo':''}" style="height:${Math.round(v/mx*62)}px"></i>${days[k].toLocaleDateString('id-ID',{weekday:'short'}).slice(0,3)}</div>`).join('')}</div>
+ <h3>Target pencapaian</h3><ul class="ms">${ms.map(m=>`<li class="${m.ok?'done':''}"><div class="mt"><b>${esc(m.t)}</b><span class="when">${m.ok?'<span class="ready">✓ tercapai</span>':m.ready?'<span class="ready">siap diuji</span>':'±'+fmtDate(m.date)}</span></div>${m.ok?'':`<div class="bar"><i style="width:${m.pct}%"></i></div>`}<div class="row2">${m.ok?'':`<button class="btn" data-train="${m.i}">Latih sekarang</button>`}<label><input type="checkbox" data-ok="${m.i}" ${m.ok?'checked':''}> Sudah bisa</label></div></li>`).join('')}</ul>
+ ${nl?`<h3>Naik ke level ${nl.to}</h3><table class="ptab"><tr><th>Latihan per hari</th><th>Perkiraan waktu</th></tr>${MINOPTS.map(m=>`<tr class="${m===p.mins?'me':''}"><td>${m} menit${m===p.mins?' (rencanamu)':''}</td><td>±${fmtDur(CEFR[p.level].h*60/m)}</td></tr>`).join('')}</table><p class="pnote">Perkiraan kasar: naik satu level butuh sekitar ${CEFR[p.level].h} jam latihan terarah (pedoman jam belajar Cambridge). Target kecil di atas lebih cepat terasa.</p>`:''}
+ ${(p.hist||[]).length?`<h3>Riwayat tes level</h3><table class="ptab">${p.hist.slice().reverse().map(h=>`<tr><td>${fmtDate(new Date(h.d+'T00:00:00'))}</td><td><b>${esc(h.level)}</b></td><td>skor ${h.avg}</td></tr>`).join('')}</table>`:''}
+ <div class="acts" style="margin-top:16px;flex-wrap:wrap"><button class="btn${since>=14?' pri':''}" id="plTest">Tes ulang level${since>=14?' (sudah 2 minggu)':''}</button><button class="btn" id="plEdit">Ubah tujuan & waktu</button></div>`;
+ mb.querySelectorAll('[data-train]').forEach(b=>b.onclick=()=>{const m=ms[+b.dataset.train];st.scen=m.scen;st.msFocus=m.t;$('#modal').hidden=true;fresh()});
+ mb.querySelectorAll('[data-ok]').forEach(c=>c.onchange=()=>{const i=+c.dataset.ok;p.done=(p.done||[]).filter(x=>x!==i);if(c.checked)p.done.push(i);persist();renderPlanBar();openPlan()});
+ $('#plTest').onclick=startTest;$('#plEdit').onclick=()=>openPlanForm(true)}
+
 /* ---------- mic ---------- */
 function micUI(on){listening=on;$('#mic').classList.toggle('live',on);setStatus(on?'Mendengarkan…':'Giliranmu')}
 function finishListening(){micUI(false);if(st.autoSend&&$('#inp').value.trim())send()}
 let micGen=0,micActive=false;const sleep=t=>new Promise(r=>setTimeout(r,t));
-async function micClick(){
+async function micClick(){act();
  if(SR){
   if(micActive){micActive=false;try{SR.stop().catch(()=>{})}catch(e){}setStatus('Memproses…');const g=micGen;setTimeout(()=>{if(g===micGen&&listening){micGen++;finishListening()}},5000);return}
   stopAll();
@@ -709,7 +826,7 @@ $('#addTutor').onclick=()=>{const f=$('#ctf');if(!f.hidden&&st.tutor!=='custom')
 $('#tutors').onclick=e=>{const b=e.target.closest('[data-t]');if(!b)return;st.tutor=b.dataset.t;fresh()};
 $('#tfilter').onclick=e=>{const b=e.target.closest('[data-c]');if(!b)return;tcat=b.dataset.c;renderSettings()};
 $('#ctSave').onclick=()=>{st.ctName=$('#ctName').value.trim();st.ctStyle=$('#ctStyle').value.trim()||'friendly and curious';st.ctGender=$('#ctGender').value;st.tutor='custom';fresh()};
-$('#scens').onclick=e=>{const b=e.target.closest('[data-s]');if(!b)return;st.scen=b.dataset.s;if(st.scen==='custom'){persist();renderSettings();$('#custom').focus();return}fresh()};
+$('#scens').onclick=e=>{const b=e.target.closest('[data-s]');if(!b)return;st.scen=b.dataset.s;st.msFocus='';if(st.scen==='custom'){persist();renderSettings();$('#custom').focus();return}fresh()};
 $('#levels').onclick=e=>{const b=e.target.closest('[data-l]');if(!b)return;st.lv=b.dataset.l;persist();renderSettings()};
 $('#custom').onchange=e=>{st.custom=e.target.value;fresh()};
 $('#rate').oninput=e=>{st.rate=+e.target.value;persist()};
@@ -727,6 +844,7 @@ $('#testTts').onclick=()=>{warn('');speak("Hello! If you can hear me, the sound 
 $('#send').onclick=send;$('#mic').onclick=micClick;
 $('#inp').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send()}};
 $('#newBtn').onclick=fresh;$('#endBtn').onclick=evaluate;
+$('#planBar').onclick=()=>{if(S().id==='test')cancelTest();else if(st.plan)openPlan();else if(st.test)openPlanForm(false);else startTest()};
 $('#setBtn').onclick=openSet;$('#closeSet').onclick=closeSet;$('#warnBtn').onclick=()=>{openSet();$('#apiKey').focus()};
 $('#mClose').onclick=()=>{$('#modal').hidden=true};$('#mNew').onclick=()=>{$('#modal').hidden=true;fresh()};
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){$('#modal').hidden=true;closeSet()}});
