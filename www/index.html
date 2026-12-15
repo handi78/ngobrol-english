@@ -63,6 +63,7 @@ aside h3{font-size:17px;margin:20px 0 10px}
 input[type=range]{width:140px;accent-color:var(--acc)}input[type=checkbox]{width:22px;height:22px;accent-color:var(--acc);flex:none}
 .vocab{list-style:none;padding:0;margin:0;font-size:14px}.vocab li{padding:7px 0;border-bottom:1px dashed var(--line)}.vocab b{font-weight:600}.vocab span{color:var(--mut)}
 .note{font-size:13px;color:var(--mut);margin-top:16px}
+.vsel{display:flex;gap:8px;align-items:flex-end;margin:8px 0}.vsel label{flex:1;font-size:14px}.vsel .btn{flex:none}
 .ioshint{margin-top:12px;padding:12px 14px;border-radius:14px;border:1.5px dashed var(--acc);font-size:14px}
 .credit{display:flex;gap:12px;align-items:center;margin-top:18px;padding:14px;border-radius:14px;background:var(--card);font-size:14px;line-height:1.45}.credit svg{width:44px;height:44px;flex:none}.credit .cm{color:var(--mut);font-size:13px}
 .logby{align-self:center;font-size:12px;color:var(--mut);margin-bottom:2px}
@@ -93,7 +94,7 @@ input[type=range]{width:140px;accent-color:var(--acc)}input[type=checkbox]{width
   <div class="ctf" id="ctf" hidden><b>Tutor buatanmu</b>
     <label>Nama<input class="field" id="ctName" placeholder="mis. Alex"></label>
     <label>Kepribadian &amp; minat (bahasa Inggris atau Indonesia)<textarea id="ctStyle" placeholder="mis. mentor CFO yang tegas, suka bahas keuangan perusahaan dan kapal"></textarea></label>
-    <label>Jenis suara<select class="field" id="ctVoice"><option value="rounded">Berat</option><option value="airy">Ringan</option><option value="glassy">Jernih</option><option value="buttery">Dalam</option></select></label>
+    <label>Jenis kelamin<select class="field" id="ctGender"><option value="f">Wanita</option><option value="m">Pria</option></select></label>
     <button class="btn pri" id="ctSave" type="button" style="margin-top:10px;width:100%">Simpan &amp; mulai ngobrol</button>
   </div>
   <h3>Situasi</h3><div class="chips" id="scens"></div>
@@ -102,6 +103,9 @@ input[type=range]{width:140px;accent-color:var(--acc)}input[type=checkbox]{width
   <h3>Suara &amp; mic</h3>
   <label class="row">Kecepatan bicara tutor <input type="range" id="rate" min="0.6" max="1.3" step="0.05"></label>
   <div class="row"><button class="btn" id="testTts" type="button">Tes suara</button><span id="engine" style="font-size:13px;color:var(--mut);text-align:right"></span></div>
+  <div class="vsel"><label>Suara tutor pria<select class="field" id="vM"><option value="">Otomatis</option></select></label><button class="btn" type="button" id="tM">Tes</button></div>
+  <div class="vsel"><label>Suara tutor wanita<select class="field" id="vF"><option value="">Otomatis</option></select></label><button class="btn" type="button" id="tF">Tes</button></div>
+  <p class="note" id="vNote" style="margin-top:4px"></p>
   <label class="row">Bacakan jawaban otomatis <input type="checkbox" id="auto"></label>
   <label class="row">Kirim otomatis saat selesai bicara <input type="checkbox" id="autoSend"></label>
   <label class="row">Selalu tampilkan terjemahan <input type="checkbox" id="showId"></label>
@@ -113,8 +117,15 @@ input[type=range]{width:140px;accent-color:var(--acc)}input[type=checkbox]{width
 <style>
 main{display:flex;flex-direction:column;height:100vh;height:100dvh;min-height:520px;max-height:900px;position:sticky;top:0}
 .call{display:flex;align-items:center;gap:14px;padding:14px max(2vw,16px);border-bottom:1px solid var(--line);flex-wrap:wrap}
-.face{position:relative;width:64px;height:64px;flex:none}
-.face svg{width:64px;height:64px;display:block;position:relative;z-index:1}
+.face{position:relative;width:88px;height:88px;flex:none}
+.face svg{width:88px;height:88px;display:block;position:relative;z-index:1}
+.av .lid{transform:scaleY(0);transform-box:fill-box;transform-origin:50% 0;transition:transform .07s}
+.av.blink .lid{transform:scaleY(1)}
+.av .mo{transform:scaleY(var(--m,0));transform-box:fill-box;transform-origin:50% 0}
+.av .ll{transform:translateY(calc(var(--m,0) * 9px))}
+.av-live .head{animation:sway 7s ease-in-out infinite;transform-origin:100px 190px}
+@keyframes sway{0%,100%{transform:rotate(-1deg)}50%{transform:rotate(1.2deg) translateY(-1px)}}
+.tbtn svg{width:56px;height:56px}
 .ring{position:absolute;inset:-6px;border-radius:50%;border:3px solid var(--acc);opacity:0}
 .ring.on{animation:pulse 1.2s ease-out infinite}
 @keyframes pulse{0%{transform:scale(.92);opacity:.9}100%{transform:scale(1.25);opacity:0}}
@@ -208,22 +219,21 @@ const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 const ymd=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
 
 const TUTORS=[
- {id:'maya',cat:'Santai',name:'Maya',role:'Teman ngobrol santai',voice:'airy',bg:'#ff8a5b',skin:'#f6cfa8',hair:'#3b2416',h:1,style:'a warm, cheerful friend who asks curious follow-up questions and uses everyday expressions'},
- {id:'hana',cat:'Belajar',name:'Hana',role:'Sabar untuk pemula',voice:'airy',bg:'#ff9fb2',skin:'#f3d2b3',hair:'#1d1712',h:3,style:'a very patient teacher for beginners who speaks slowly with simple words, praises effort, and gently models the correct sentence'},
- {id:'ana',cat:'Belajar',name:'Ana',role:'Teliti soal grammar',voice:'glassy',bg:'#2a9d8f',skin:'#f0c4a0',hair:'#7a3b1d',h:3,g:1,style:'a patient but precise teacher who notices every grammar slip'},
- {id:'tom',cat:'Belajar',name:'Tom',role:'Pelatih pelafalan',voice:'rounded',bg:'#6c8cff',skin:'#f1c8a4',hair:'#c98a3a',h:2,style:'a pronunciation coach who picks tricky words from the conversation, explains how to say them using simple sound spelling, and asks the learner to repeat'},
- {id:'leo',cat:'Kerja',name:'Leo',role:'Coach bahasa bisnis',voice:'rounded',bg:'#4f8ff7',skin:'#d9a57a',hair:'#1c1a17',h:2,style:'a calm business English coach who models professional, concise phrasing'},
- {id:'grace',cat:'Kerja',name:'Grace',role:'Rekruter HR',voice:'glassy',bg:'#e05a8a',skin:'#c98d66',hair:'#2b1b14',h:1,style:'an experienced HR recruiter who runs realistic interviews, asks follow-up questions like a real interviewer, and coaches answers using the STAR method'},
- {id:'raj',cat:'Kerja',name:'Raj',role:'Analis keuangan',voice:'buttery',bg:'#2f6f5e',skin:'#a86d48',hair:'#121212',h:2,g:1,beard:1,style:'a sharp finance analyst who loves talking about markets, budgets, investments and company performance, and teaches finance vocabulary'},
- {id:'sam',cat:'Santai',name:'Sam',role:'Native, gaya kasual',voice:'buttery',bg:'#f4a300',skin:'#b97a52',hair:'#2a1a10',h:4,style:'a relaxed native speaker who uses natural idioms and light slang and explains them'},
- {id:'olivia',cat:'Hobi',name:'Olivia',role:'Travel blogger',voice:'airy',bg:'#19a7ce',skin:'#f5d0b5',hair:'#d9a441',h:1,style:'an adventurous travel blogger who shares stories from trips around the world and asks about the learner\'s travel plans and favourite places'},
- {id:'diego',cat:'Hobi',name:'Diego',role:'Fans sepak bola',voice:'rounded',bg:'#3aa655',skin:'#c48a5c',hair:'#1a120c',h:4,beard:1,style:'an energetic football and sports fan who loves talking about matches, players, and fitness, with lively sports expressions'},
- {id:'nina',cat:'Hobi',name:'Nina',role:'Pecinta kuliner',voice:'glassy',bg:'#ef6f3c',skin:'#f0c39b',hair:'#5a2e1a',h:3,style:'a foodie and home cook who loves talking about dishes, recipes, restaurants and food from different countries'},
- {id:'ben',cat:'Hobi',name:'Ben',role:'Film & musik',voice:'buttery',bg:'#8b6bd6',skin:'#e7b48c',hair:'#3a3a3a',h:2,g:1,style:'a laid-back film and music lover who chats about movies, series, songs and concerts and asks for the learner\'s opinions'},
- {id:'kai',cat:'Hobi',name:'Kai',role:'Teknologi & gadget',voice:'glassy',bg:'#1f2937',skin:'#e9bd93',hair:'#0f0f0f',h:4,g:1,style:'a curious tech enthusiast who talks about gadgets, apps, AI and startups in clear, modern English'},
- {id:'rose',cat:'Santai',name:'Rose',role:'Debat & opini',voice:'rounded',bg:'#c0392b',skin:'#f2cdb0',hair:'#8e2b1a',h:1,style:'a friendly debate partner who asks for the learner\'s opinion, politely disagrees, and pushes them to give reasons and examples'}];
+ {id:'maya',cat:'Santai',name:'Maya',role:'Teman ngobrol santai',bg:'#ff8a5b',gender:'f',pitch:1.05,skin:'#f3c9a6',hair:'#3b2416',eye:'#5a3a22',shirt:'#ffffff',style2:'long',style:'a warm, cheerful friend who asks curious follow-up questions and uses everyday expressions'},
+ {id:'hana',cat:'Belajar',name:'Hana',role:'Sabar untuk pemula',bg:'#ff9fb2',gender:'f',pitch:1.0,skin:'#f5d3b8',hair:'#1d1712',eye:'#3a2a1e',shirt:'#f2e6da',style2:'bun',style:'a very patient teacher for beginners who speaks slowly with simple words, praises effort, and gently models the correct sentence'},
+ {id:'ana',cat:'Belajar',name:'Ana',role:'Teliti soal grammar',bg:'#2a9d8f',gender:'f',pitch:1.0,skin:'#eec29d',hair:'#7a3b1d',eye:'#4b6b3a',shirt:'#1d3557',style2:'bob',g:1,style:'a patient but precise teacher who notices every grammar slip'},
+ {id:'tom',cat:'Belajar',name:'Tom',role:'Pelatih pelafalan',bg:'#6c8cff',gender:'m',pitch:0.98,skin:'#f0c7a2',hair:'#c98a3a',eye:'#3b6ea8',shirt:'#2b2d42',style2:'quiff',style:'a pronunciation coach who picks tricky words from the conversation, explains how to say them using simple sound spelling, and asks the learner to repeat'},
+ {id:'leo',cat:'Kerja',name:'Leo',role:'Coach bahasa bisnis',bg:'#4f8ff7',gender:'m',pitch:0.95,skin:'#d9a57a',hair:'#1c1a17',eye:'#3a2414',shirt:'#14213d',style2:'short',style:'a calm business English coach who models professional, concise phrasing'},
+ {id:'grace',cat:'Kerja',name:'Grace',role:'Rekruter HR',bg:'#e05a8a',gender:'f',pitch:1.02,skin:'#c98d66',hair:'#2b1b14',eye:'#2e1c10',shirt:'#ffffff',style2:'pony',style:'an experienced HR recruiter who runs realistic interviews, asks follow-up questions like a real interviewer, and coaches answers using the STAR method'},
+ {id:'raj',cat:'Kerja',name:'Raj',role:'Analis keuangan',bg:'#2f6f5e',gender:'m',pitch:0.92,skin:'#a86d48',hair:'#121212',eye:'#24160c',shirt:'#e9ecef',style2:'short',beard:2,g:1,style:'a sharp finance analyst who loves talking about markets, budgets, investments and company performance, and teaches finance vocabulary'},
+ {id:'sam',cat:'Santai',name:'Sam',role:'Native, gaya kasual',bg:'#f4a300',gender:'m',pitch:1.0,skin:'#b97a52',hair:'#2a1a10',eye:'#2a1a10',shirt:'#264653',style2:'curly',style:'a relaxed native speaker who uses natural idioms and light slang and explains them'},
+ {id:'olivia',cat:'Hobi',name:'Olivia',role:'Travel blogger',bg:'#19a7ce',gender:'f',pitch:1.08,skin:'#f5d0b5',hair:'#d9a441',eye:'#3f7cb5',shirt:'#ffb703',style2:'wavy',style:'an adventurous travel blogger who shares stories from trips around the world and asks about the learner\'s travel plans and favourite places'},
+ {id:'diego',cat:'Hobi',name:'Diego',role:'Fans sepak bola',bg:'#3aa655',gender:'m',pitch:1.02,skin:'#c48a5c',hair:'#1a120c',eye:'#2a1a10',shirt:'#e63946',style2:'buzz',beard:1,style:'an energetic football and sports fan who loves talking about matches, players, and fitness, with lively sports expressions'},
+ {id:'nina',cat:'Hobi',name:'Nina',role:'Pecinta kuliner',bg:'#ef6f3c',gender:'f',pitch:1.04,skin:'#eebf96',hair:'#5a2e1a',eye:'#4a2e1a',shirt:'#2a9d8f',style2:'wavy',style:'a foodie and home cook who loves talking about dishes, recipes, restaurants and food from different countries'},
+ {id:'ben',cat:'Hobi',name:'Ben',role:'Film & musik',bg:'#8b6bd6',gender:'m',pitch:0.94,skin:'#e7b48c',hair:'#4a4a4a',eye:'#4a5a6a',shirt:'#f4a261',style2:'short',beard:1,g:1,style:'a laid-back film and music lover who chats about movies, series, songs and concerts and asks for the learner\'s opinions'},
+ {id:'kai',cat:'Hobi',name:'Kai',role:'Teknologi & gadget',bg:'#1f2937',gender:'m',pitch:1.0,skin:'#e9c09a',hair:'#0f0f0f',eye:'#1e140c',shirt:'#3a86ff',style2:'quiff',g:1,style:'a curious tech enthusiast who talks about gadgets, apps, AI and startups in clear, modern English'},
+ {id:'rose',cat:'Santai',name:'Rose',role:'Debat & opini',bg:'#c0392b',gender:'f',pitch:0.98,skin:'#f2cdb0',hair:'#8e2b1a',eye:'#3b5a2e',shirt:'#1d1b16',style2:'long',style:'a friendly debate partner who asks for the learner\'s opinion, politely disagrees, and pushes them to give reasons and examples'}];
 const CATS=['Semua','Santai','Belajar','Kerja','Hobi'];let tcat='Semua';
-const PITCH={airy:1.18,glassy:1.06,rounded:0.92,buttery:0.82};
 const SCENS=[
  {id:'free',t:'Ngobrol bebas',brief:'free conversation on any topic the learner likes',open:"What would you like to talk about today?",oid:'Kamu mau ngobrol tentang apa hari ini?'},
  {id:'daily',t:'Small talk',brief:'casual small talk about daily life, weekend, hobbies, family',open:"How's your day going so far?",oid:'Bagaimana harimu sejauh ini?'},
@@ -249,12 +259,131 @@ const TTS=native&&reg?reg('TextToSpeech'):null;
 const SR=native&&reg?reg('SpeechRecognition'):null;
 const WSR=!native?(window.SpeechRecognition||window.webkitSpeechRecognition):null;let wrec=null;
 
-const T=()=>st.tutor==='custom'?{id:'custom',name:(st.ctName||'Alex').slice(0,20),role:'Tutor buatanmu',voice:st.ctVoice||'rounded',bg:'#7a8291',skin:'#e8b98f',hair:'#2a2a2a',h:2,style:'a conversation partner with this personality and interests: '+(st.ctStyle||'friendly and curious')}:(TUTORS.find(t=>t.id===st.tutor)||TUTORS[0]);
+const T=()=>st.tutor==='custom'?{id:'custom',name:(st.ctName||'Alex').slice(0,20),role:'Tutor buatanmu',gender:st.ctGender==='m'?'m':'f',pitch:1,bg:'#7a8291',skin:'#e2b08a',hair:'#2a1d14',eye:'#3a2414',shirt:'#3d5a80',style2:st.ctGender==='m'?'short':'long',style:'a conversation partner with this personality and interests: '+(st.ctStyle||'friendly and curious')}:(TUTORS.find(t=>t.id===st.tutor)||TUTORS[0]);
 const S=()=>SCENS.find(s=>s.id===st.scen)||SCENS[0];
 const L=()=>LEVELS.find(l=>l.id===st.lv)||LEVELS[1];
 const topic=()=>st.custom.trim()||'anything you like';
-function face(t){const hs={1:`<path d="M22 46c-2-20 10-30 28-30s30 10 28 30c-4-10-14-16-28-16s-24 6-28 16z" fill="${t.hair}"/><path d="M22 46c-4 16-2 30 4 34l4-30z" fill="${t.hair}"/><path d="M78 46c4 16 2 30-4 34l-4-30z" fill="${t.hair}"/>`,2:`<path d="M26 44c0-16 10-24 24-24s24 8 24 24c-6-8-14-10-24-10s-18 2-24 10z" fill="${t.hair}"/>`,3:`<path d="M24 50c-2-22 10-32 26-32s28 10 26 32c-6-12-12-14-26-14-8 0-18 4-26 14z" fill="${t.hair}"/><circle cx="50" cy="18" r="9" fill="${t.hair}"/>`,4:`<path d="M27 42c2-14 12-20 23-20s21 6 23 20l-4-2-4 3-4-4-5 3-6-4-6 4-5-3-4 4-4-3z" fill="${t.hair}"/>`};
- return `<svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="50" fill="${t.bg}"/><path d="M20 100c2-18 14-26 30-26s28 8 30 26z" fill="#fff" opacity=".9"/><rect x="43" y="62" width="14" height="14" rx="5" fill="${t.skin}"/><ellipse cx="50" cy="48" rx="23" ry="25" fill="${t.skin}"/>${hs[t.h]}${t.beard?`<path d="M28 52q2 24 22 24t22-24q-4 12-22 12t-22-12z" fill="${t.hair}"/>`:''}<circle cx="41" cy="50" r="3" fill="#1d1b16"/><circle cx="59" cy="50" r="3" fill="#1d1b16"/>${t.g?'<g stroke="#1d1b16" stroke-width="2" fill="none"><circle cx="41" cy="50" r="7"/><circle cx="59" cy="50" r="7"/><path d="M48 50h4"/></g>':''}<path d="M42 60q8 7 16 0" stroke="${t.beard?'#fff':'#1d1b16'}" stroke-width="2.5" fill="none" stroke-linecap="round"/><circle cx="35" cy="57" r="3.5" fill="#ff7b6b" opacity=".35"/><circle cx="65" cy="57" r="3.5" fill="#ff7b6b" opacity=".35"/></svg>`}
+/* Avatar ilustrasi semi-realistis: kedip + gerak mulut. Mengembalikan string SVG. */
+let __avUid = 0;
+function avatarSVG(t, opt) {
+  opt = opt || {};
+  const u = 'a' + (++__avUid);
+  const fem = t.gender === 'f';
+  const skin = t.skin || '#e8b48c';
+  const hair = t.hair || '#2a1a10';
+  const eye = t.eye || '#4a2e1a';
+  const shirt = t.shirt || '#3d5a80';
+  const lip = t.lip || (fem ? mix(skin,'#c2405a',.55) : mix(skin,'#9a4a44',.38));
+  const bg = t.bg || '#ffd23f';
+  const style = t.style2 || (fem ? 'long' : 'short');
+  const sh = shade(skin, -0.18), shD = shade(skin, -0.32), hl = shade(skin, 0.12);
+  const hD = shade(hair, -0.35), hL = shade(hair, 0.28);
+
+  // ---------- rambut belakang ----------
+  const back = {
+    long: `<path d="M48 104 C40 58 70 34 100 34 C130 34 160 58 152 104 C156 140 160 170 150 196 L50 196 C40 170 44 140 48 104Z" fill="url(#${u}h)"/>`,
+    wavy: `<path d="M46 104 C38 56 70 32 100 32 C130 32 162 56 154 104 C162 126 150 140 160 160 C166 176 152 190 150 198 L50 198 C48 190 34 176 40 160 C50 140 38 126 46 104Z" fill="url(#${u}h)"/>`,
+    bob: `<path d="M50 104 C44 58 70 36 100 36 C130 36 156 58 150 104 C152 124 150 140 142 150 L58 150 C50 140 48 124 50 104Z" fill="url(#${u}h)"/>`,
+    pony: `<path d="M138 70 C168 78 172 120 160 156 C154 170 146 174 140 168 C150 140 150 104 132 84Z" fill="url(#${u}h)"/>`,
+    bun: `<circle cx="100" cy="30" r="20" fill="url(#${u}h)"/><path d="M84 28 Q100 18 116 28" stroke="${hL}" stroke-width="2" fill="none" opacity=".5"/>`,
+  }[style] || '';
+
+  // ---------- rambut depan ----------
+  const cap = `M55 102 C50 58 72 36 100 36 C128 36 150 58 145 102 C142 88 136 78 128 72 C116 80 84 80 72 72 C64 78 58 88 55 102Z`;
+  const front = {
+    long: `<path d="M55 104 C48 60 72 36 100 36 C128 36 152 60 145 104 C140 84 128 70 112 64 C104 74 92 80 76 82 C66 86 58 94 55 104Z" fill="url(#${u}h)"/>
+           <path d="M58 100 C54 120 58 140 64 156 C56 150 50 130 52 108Z M142 100 C146 120 142 140 136 156 C144 150 150 130 148 108Z" fill="url(#${u}h)"/>
+           <path d="M100 40 C96 52 88 64 72 74 M104 40 C110 54 120 62 136 70 M84 46 C80 56 72 64 62 72" stroke="${hL}" stroke-width="1.6" fill="none" opacity=".45"/>`,
+    wavy: `<path d="M54 104 C46 58 72 34 100 34 C128 34 154 58 146 104 C142 86 132 72 118 64 C110 76 96 80 80 80 C68 84 58 92 54 104Z" fill="url(#${u}h)"/>
+           <path d="M56 100 C50 118 60 132 54 150 C48 138 48 118 52 106Z M144 100 C150 118 140 132 146 150 C152 138 152 118 148 106Z" fill="url(#${u}h)"/>
+           <path d="M98 38 C94 52 86 62 70 70 M106 38 C112 52 122 60 138 68" stroke="${hL}" stroke-width="1.6" fill="none" opacity=".45"/>`,
+    bob: `<path d="M54 104 C48 60 72 36 100 36 C128 36 152 60 146 104 C144 92 140 84 134 80 C124 84 112 82 100 74 C88 82 76 84 66 80 C60 84 56 92 54 104Z" fill="url(#${u}h)"/>
+          <path d="M70 78 L72 64 M84 80 L84 62 M98 76 L98 58 M112 80 L114 62 M126 80 L128 64" stroke="${hD}" stroke-width="1.2" opacity=".35"/>`,
+    pony: `<path d="${cap}" fill="url(#${u}h)"/><path d="M100 38 C90 50 80 60 66 70 M100 38 C112 50 124 58 138 66" stroke="${hL}" stroke-width="1.6" fill="none" opacity=".45"/>`,
+    bun: `<path d="${cap}" fill="url(#${u}h)"/><path d="M100 38 C92 52 82 62 68 70 M100 38 C110 52 120 60 134 68" stroke="${hL}" stroke-width="1.6" fill="none" opacity=".45"/>`,
+    short: `<path d="M55 100 C50 56 72 34 100 34 C130 34 152 56 145 100 C143 86 138 76 132 70 C122 64 108 60 96 62 C84 64 74 66 66 72 C60 80 57 90 55 100Z" fill="url(#${u}h)"/>
+            <path d="M84 44 C96 52 112 54 130 54 M74 52 C90 58 108 60 132 62" stroke="${hL}" stroke-width="1.5" fill="none" opacity=".4"/><path d="M80 42 C78 52 76 60 76 66" stroke="${hD}" stroke-width="1.4" fill="none" opacity=".5"/>`,
+    quiff: `<path d="M55 100 C48 60 66 30 98 28 C128 26 154 50 145 100 C142 84 136 74 128 68 C116 64 104 60 92 64 C80 66 70 70 64 76 C60 82 56 90 55 100Z" fill="url(#${u}h)"/>
+            <path d="M70 52 C86 34 112 30 136 46 M74 60 C92 44 116 42 138 56" stroke="${hL}" stroke-width="1.6" fill="none" opacity=".45"/>`,
+    curly: `<path d="M55 100 C50 56 72 34 100 34 C130 34 152 56 145 100 C140 82 128 72 100 70 C72 72 60 82 55 100Z" fill="url(#${u}h)"/>` +
+            [[64,62],[76,50],[90,44],[104,42],[118,46],[132,54],[140,68],[60,76],[72,64],[86,58],[100,56],[114,58],[128,64]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="8" fill="url(#${u}h)"/><circle cx="${x-2}" cy="${y-2}" r="3" fill="${hL}" opacity=".35"/>`).join(''),
+    buzz: `<path d="M57 96 C54 58 74 38 100 38 C126 38 146 58 143 96 C140 82 134 74 126 70 C112 66 88 66 74 70 C66 74 60 84 57 96Z" fill="${hair}" opacity=".85"/>`,
+  }[style] || '';
+
+  // ---------- alis ----------
+  const brows = fem
+    ? `<path d="M70 92 Q82 85 93 90" stroke="${hD}" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M107 90 Q118 85 130 92" stroke="${hD}" stroke-width="3" fill="none" stroke-linecap="round"/>`
+    : `<path d="M69 93 Q82 86 94 91" stroke="${hD}" stroke-width="4.6" fill="none" stroke-linecap="round"/><path d="M106 91 Q118 86 131 93" stroke="${hD}" stroke-width="4.6" fill="none" stroke-linecap="round"/>`;
+
+  // ---------- mata ----------
+  const oneEye = (cx) => `
+    <g>
+      <ellipse cx="${cx}" cy="104" rx="9.5" ry="5.8" fill="#fff"/>
+      <circle cx="${cx}" cy="104" r="4.9" fill="url(#${u}i)"/>
+      <circle cx="${cx}" cy="104" r="2.3" fill="#120c08"/>
+      <circle cx="${cx+1.8}" cy="102.2" r="1.3" fill="#fff"/>
+      <path d="M${cx-10} 104 Q${cx} 95.5 ${cx+10} 104" stroke="#2a1c14" stroke-width="${fem?2.4:1.8}" fill="none" stroke-linecap="round"/>
+      ${fem ? `<path d="M${cx+(cx<100?-10:10)} 104 l${cx<100?-3:3} -2.5" stroke="#2a1c14" stroke-width="1.6" stroke-linecap="round"/>` : ''}
+      <g class="lid"><path d="M${cx-11} 97 L${cx+11} 97 L${cx+11} 104.4 Q${cx} 107 ${cx-11} 104.4Z" fill="${skin}"/><path d="M${cx-10} 104 Q${cx} 106.5 ${cx+10} 104" stroke="#2a1c14" stroke-width="${fem?2.2:1.6}" fill="none" stroke-linecap="round"/></g>
+    </g>`;
+
+  // ---------- kumis / jenggot ----------
+  const beard = t.beard === 2
+    ? `<path d="M60 112 C62 146 80 166 100 166 C120 166 138 146 140 112 C136 130 128 142 118 146 C110 150 90 150 82 146 C72 142 64 130 60 112Z" fill="${hair}" opacity=".9"/><path d="M86 130 Q100 124 114 130 Q100 134 86 130Z" fill="${hair}"/>`
+    : t.beard === 1
+    ? `<path d="M64 118 C66 146 82 162 100 162 C118 162 134 146 136 118 C132 136 120 152 100 152 C80 152 68 136 64 118Z" fill="${hair}" opacity=".28"/><path d="M87 129 Q100 125 113 129" stroke="${hair}" stroke-width="3" opacity=".55" fill="none" stroke-linecap="round"/>`
+    : '';
+
+  const glasses = t.g
+    ? `<g fill="none" stroke="#1d1b16" stroke-width="2.2"><rect x="69" y="95" width="25" height="18" rx="7"/><rect x="106" y="95" width="25" height="18" rx="7"/><path d="M94 102 Q100 99 106 102 M69 101 L57 98 M131 101 L143 98"/></g><path d="M72 98 l6 -1" stroke="#fff" stroke-width="1.5" opacity=".6"/>`
+    : '';
+
+  const lashesOrShine = fem ? `<ellipse cx="74" cy="122" rx="7" ry="4" fill="#ff7b6b" opacity=".18"/><ellipse cx="126" cy="122" rx="7" ry="4" fill="#ff7b6b" opacity=".18"/>` : '';
+  const anim = opt.animated ? ' av-live' : '';
+
+  return `<svg class="av${anim}" viewBox="24 28 152 152" aria-hidden="true">
+  <defs>
+    <radialGradient id="${u}s" cx="42%" cy="38%" r="70%"><stop offset="0" stop-color="${hl}"/><stop offset=".65" stop-color="${skin}"/><stop offset="1" stop-color="${sh}"/></radialGradient>
+    <linearGradient id="${u}h" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${hL}"/><stop offset=".35" stop-color="${hair}"/><stop offset="1" stop-color="${hD}"/></linearGradient>
+    <radialGradient id="${u}i" cx="50%" cy="40%" r="60%"><stop offset="0" stop-color="${shade(eye,0.35)}"/><stop offset="1" stop-color="${eye}"/></radialGradient>
+    <radialGradient id="${u}b" cx="50%" cy="30%" r="75%"><stop offset="0" stop-color="${shade(bg,0.25)}"/><stop offset="1" stop-color="${bg}"/></radialGradient>
+    <clipPath id="${u}c"><circle cx="100" cy="104" r="76"/></clipPath>
+  </defs>
+  <g clip-path="url(#${u}c)">
+    <circle cx="100" cy="104" r="76" fill="url(#${u}b)"/>
+    <g class="head">
+      ${back}
+      <path d="M30 210 C34 178 58 164 84 160 L116 160 C142 164 166 178 170 210Z" fill="${shirt}"/>
+      <path d="M84 160 L100 184 L116 160" fill="${shade(shirt,-0.25)}"/>
+      <path d="M86 140 L86 164 Q100 176 114 164 L114 140Z" fill="${sh}"/>
+      <path d="M86 150 Q100 162 114 150 L114 158 Q100 168 86 158Z" fill="${shD}" opacity=".5"/>
+      <ellipse cx="57" cy="110" rx="7" ry="11" fill="${sh}"/><ellipse cx="143" cy="110" rx="7" ry="11" fill="${sh}"/>
+      <path d="M100 46 C${fem?130:134} 46 ${fem?143:146} 70 ${fem?142:144} 104 C${fem?141:143} 134 ${fem?124:126} 158 100 ${fem?162:164} C${fem?76:74} 158 ${fem?59:57} 134 ${fem?58:56} 104 C${fem?57:54} 70 ${fem?70:66} 46 100 46Z" fill="url(#${u}s)"/>
+      ${lashesOrShine}
+      ${beard}
+      ${brows}
+      ${oneEye(82)}${oneEye(118)}
+      <path d="M100 106 C98 114 95 119 94 122 Q100 126 106 122" stroke="${shD}" stroke-width="1.8" fill="none" stroke-linecap="round" opacity=".7"/>
+      <g class="mouth">
+        <g class="mo"><path d="M88 134 Q100 132 112 134 Q112 148 100 149 Q88 148 88 134Z" fill="#5a1f22"/><path d="M90 134 Q100 133 110 134 L109 138 Q100 139 91 138Z" fill="#fff"/><ellipse cx="100" cy="145" rx="7" ry="3" fill="#c9505a"/></g>
+        <path d="M86 134 Q93 130 100 132 Q107 130 114 134 Q100 136 86 134Z" fill="${lip}"/>
+        <g class="ll"><path d="M86 134 Q100 137 114 134 Q108 143 100 143 Q92 143 86 134Z" fill="${shade(lip,0.06)}"/><path d="M94 139 Q100 141 106 139" stroke="#fff" stroke-width="1.2" opacity=".35" fill="none" stroke-linecap="round"/></g>
+      </g>
+      ${front}
+      ${glasses}
+    </g>
+  </g>
+</svg>`;
+}
+function shade(hex, p) {
+  const n = parseInt(hex.slice(1), 16);
+  let r = n >> 16, g = (n >> 8) & 255, b = n & 255;
+  const f = (c) => Math.max(0, Math.min(255, Math.round(p < 0 ? c * (1 + p) : c + (255 - c) * p)));
+  return '#' + [f(r), f(g), f(b)].map((c) => c.toString(16).padStart(2, '0')).join('');
+}
+
+function mix(a,b,p){const A=parseInt(a.slice(1),16),B=parseInt(b.slice(1),16);const c=[16,8,0].map(s=>Math.round(((A>>s)&255)*(1-p)+((B>>s)&255)*p));return '#'+c.map(x=>x.toString(16).padStart(2,'0')).join('')}
+function face(t){return avatarSVG(t)}
 
 function greeting(){const t=T(),s=S();if(s.id==='custom')return{text:`Hi, I'm ${t.name}! Let's talk about ${topic()}. What do you find interesting about it?`,id:`Hai, aku ${t.name}! Yuk ngobrol tentang ${topic()}. Apa yang menurutmu menarik dari topik ini?`};return{text:`Hi, I'm ${t.name}! ${s.open}`,id:`Hai, aku ${t.name}! ${s.oid}`}}
 function fresh(){stopAll();const g=greeting();msgs=[{r:'t',text:g.text,id:g.id}];hints=[];persist();renderAll();closeSet()}
@@ -264,14 +393,14 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 function renderSettings(){
  $('#apiKey').value=st.key||'';{const sel=$('#model');if([...sel.options].map(o=>o.value).join()!==MODELS.join()){sel.innerHTML='';MODELS.forEach(n=>{const o=el('option');o.value=n;o.textContent=n+(n.includes('lite')?' (cepat, hemat kuota)':'');sel.append(o)})}sel.value=MODELS.includes(st.model)?st.model:MODELS[0]}
  $('#tfilter').innerHTML=CATS.map(c=>`<button class="chip" data-c="${c}" aria-pressed="${c===tcat}">${c}</button>`).join('');
- $('#tutors').innerHTML=TUTORS.filter(t=>tcat==='Semua'||t.cat===tcat).map(t=>`<button class="tbtn" data-t="${t.id}" aria-pressed="${t.id===st.tutor}">${face(t).replace('<svg','<svg width="44" height="44"')}<b>${t.name}</b><small>${t.role}</small></button>`).join('')+(st.ctStyle?`<button class="tbtn" data-t="custom" aria-pressed="${st.tutor==='custom'}">${face({bg:'#7a8291',skin:'#e8b98f',hair:'#2a2a2a',h:2}).replace('<svg','<svg width="44" height="44"')}<b>${esc((st.ctName||'Alex').slice(0,20))}</b><small>Tutor buatanmu</small></button>`:'');
+ $('#tutors').innerHTML=TUTORS.filter(t=>tcat==='Semua'||t.cat===tcat).map(t=>`<button class="tbtn" data-t="${t.id}" aria-pressed="${t.id===st.tutor}">${face(t)}<b>${t.name}</b><small>${t.role}</small></button>`).join('')+(st.ctStyle?`<button class="tbtn" data-t="custom" aria-pressed="${st.tutor==='custom'}">${face(Object.assign({},T(),st.tutor==='custom'?{}:{id:'custom',name:st.ctName||'Alex',gender:st.ctGender==='m'?'m':'f',bg:'#7a8291',skin:'#e2b08a',hair:'#2a1d14',shirt:'#3d5a80',style2:st.ctGender==='m'?'short':'long',g:0,beard:0}))}<b>${esc((st.ctName||'Alex').slice(0,20))}</b><small>Tutor buatanmu</small></button>`:'');
  $('#addTutor').textContent=st.tutor==='custom'?'Ubah tutor buatanmu':'+ Buat tutor sendiri';
- $('#ctf').hidden=st.tutor!=='custom';$('#ctName').value=st.ctName||'';$('#ctStyle').value=st.ctStyle||'';$('#ctVoice').value=st.ctVoice||'rounded';
+ $('#ctf').hidden=st.tutor!=='custom';$('#ctName').value=st.ctName||'';$('#ctStyle').value=st.ctStyle||'';$('#ctGender').value=st.ctGender||'f';
  $('#scens').innerHTML=SCENS.map(s=>`<button class="chip" data-s="${s.id}" aria-pressed="${s.id===st.scen}">${s.t}</button>`).join('');
  $('#levels').innerHTML=LEVELS.map(l=>`<button data-l="${l.id}" aria-pressed="${l.id===st.lv}">${l.t}</button>`).join('');
  $('#custom').hidden=st.scen!=='custom';$('#custom').value=st.custom;
  $('#rate').value=st.rate;$('#auto').checked=st.auto;$('#autoSend').checked=st.autoSend;$('#showId').checked=st.showId;
- const t=T();$('#bigFace').innerHTML=face(t);$('#tName').textContent=t.name;$('#tScen').textContent=t.role+' · '+(S().id==='custom'?'Topik: '+topic():S().t);
+ const t=T();$('#bigFace').innerHTML=avatarSVG(t,{animated:true});$('#tName').textContent=t.name;$('#tScen').textContent=t.role+' · '+(S().id==='custom'?'Topik: '+topic():S().t);
  $('#engine').textContent=APPVER+' · koneksi: '+(st.transport?TRANSPORTS[st.transport].label:'otomatis')+' · '+(TTS?'Suara & mic: Android':native?'Plugin suara belum termuat':(window.speechSynthesis?'Suara: browser':'Suara tidak tersedia'));
 }
 function renderStats(){
@@ -309,14 +438,53 @@ function openSet(){document.body.classList.add('set')}
 function closeSet(){document.body.classList.remove('set')}
 
 /* ---------- suara tutor ---------- */
-function ringOn(on){$('#ring').classList.toggle('on',on);if(!listening&&!busy)setStatus(on?'Berbicara…':'Giliranmu')}
-function speak(text,rate){
- const r=rate||+st.rate,pitch=PITCH[T().voice]||1;stopAll();
- if(TTS){ringOn(true);TTS.speak({text,lang:'en-US',rate:r,pitch,volume:1,category:'playback'}).then(()=>ringOn(false)).catch(e=>{ringOn(false);const m=String(e&&e.message||e||'');if(!/interrupt|stop|flush/i.test(m))warn('Suara gagal diputar. Pastikan "Speech Services by Google" terpasang dan volume media tidak nol. ('+m+')')});return}
+function ringOn(on){$('#ring').classList.toggle('on',on);setTalking(on);if(!listening&&!busy)setStatus(on?'Berbicara…':'Giliranmu')}
+/* ---- pilihan suara pria/wanita ---- */
+let VOICES=[];
+function voiceGender(v){const s=((v.id||'')+' '+(v.name||'')).toLowerCase();if(/female|wanita|perempuan/.test(s))return 'f';
+ if(/(^|[^a-z])male|#male|-iom|-iol|-tpd|-gbd|-gbb|-rjs|-aub|-aud|smtm|daniel|alex|fred|aaron|arthur|rishi|reed|eddy|grandpa|ralph|albert|junior|oliver|thomas|guy|david|mark|james|ryan|andrew|brian|christopher|eric|roger|steffan/.test(s))return 'm';
+ if(/-sfg|-iob|-iog|-tpc|-tpf|-gba|-gbc|-gbg|-fis|-aua|-auc|smtf|samantha|karen|moira|tessa|serena|victoria|allison|ava|susan|zira|nicky|flo|shelley|sandy|kathy|grandma|catherine|martha|kate|jenny|aria|emma|libby|sonia|natasha|michelle|ana /.test(s))return 'f';return '?'}
+async function loadVoices(){
+ try{
+  if(TTS){const r=await TTS.getSupportedVoices();VOICES=(r.voices||[]).map((v,i)=>({i,id:v.voiceURI||v.name,name:v.name,lang:v.lang||'',local:v.localService!==false})).filter(v=>/^en/i.test(v.lang))}
+  else if(window.speechSynthesis){VOICES=speechSynthesis.getVoices().map((v,i)=>({i,id:v.voiceURI||v.name,name:v.name,lang:v.lang||'',local:v.localService!==false,obj:v})).filter(v=>/^en/i.test(v.lang))}
+ }catch(e){VOICES=[]}
+ VOICES.forEach(v=>v.g=voiceGender(v));fillVoiceSelects();
+}
+if(!TTS&&window.speechSynthesis){try{speechSynthesis.addEventListener('voiceschanged',loadVoices)}catch(e){}}
+function voiceLabel(v){const short=String(v.id).replace(/^en[-_]?/i,'').slice(0,26);return v.lang.replace('_','-')+' · '+short+(v.g==='m'?' (pria)':v.g==='f'?' (wanita)':'')+(v.local?'':' · online')}
+function fillVoiceSelects(){
+ for(const [sel,key,g] of [['#vM','voiceM','m'],['#vF','voiceF','f']]){const el=$(sel);if(!el)continue;el.innerHTML='';
+  const auto=document.createElement('option');auto.value='';const av=autoVoice(g);auto.textContent='Otomatis'+(av?' ('+String(av.id).slice(0,22)+')':'');el.append(auto);
+  [...VOICES].sort((a,b)=>(a.g===g?0:1)-(b.g===g?0:1)||(/us/i.test(a.lang)?0:1)-(/us/i.test(b.lang)?0:1)).forEach(v=>{const o=document.createElement('option');o.value=v.id;o.textContent=voiceLabel(v);el.append(o)});
+  el.value=VOICES.some(v=>v.id===st[key])?st[key]:''}
+ const hasM=VOICES.some(v=>v.g==='m');$('#vNote').textContent=!VOICES.length?'Daftar suara belum tersedia.':hasM?'':'Suara pria tidak terdeteksi otomatis. Pilih manual lalu tekan Tes, atau unduh suara pria di Setelan HP > Text-to-speech.';
+}
+function autoVoice(g){const c=VOICES.filter(v=>v.g===g);return c.find(v=>/us/i.test(v.lang)&&v.local)||c.find(v=>/us/i.test(v.lang))||c.find(v=>v.local)||c[0]||null}
+function voiceFor(g){const id=g==='m'?st.voiceM:st.voiceF;return VOICES.find(v=>v.id===id)||autoVoice(g)}
+function speak(text,rate,forceGender,forceVoice){
+ const t=T(),g=forceGender||t.gender||'f',r=rate||+st.rate,v=forceVoice||voiceFor(g);
+ let pitch=t.pitch||1;if(!v&&g==='m')pitch*=0.78;
+ stopAll();
+ if(TTS){ringOn(true);const o={text,lang:'en-US',rate:r,pitch,volume:1,category:'playback'};if(v)o.voice=v.i;
+  TTS.speak(o).then(()=>ringOn(false)).catch(e=>{ringOn(false);const m=String(e&&e.message||e||'');if(!/interrupt|stop|flush/i.test(m))warn('Suara gagal diputar. Pastikan "Speech Services by Google" terpasang dan volume media tidak nol. ('+m+')')});return}
  try{const ss=window.speechSynthesis;if(!ss){warn('Suara tidak tersedia di perangkat ini.');return}
-  const u=new SpeechSynthesisUtterance(text);u.lang='en-US';u.rate=r;u.pitch=pitch;const v=pickVoice();if(v)u.voice=v;
+  const u=new SpeechSynthesisUtterance(text);u.lang='en-US';u.rate=r;u.pitch=pitch;if(v&&v.obj)u.voice=v.obj;else{const pv=pickVoice();if(pv)u.voice=pv}
+  u.onboundary=e=>{if(!e.name||e.name==='word')onWord(text.substr(e.charIndex||0,e.charLength||5))};
   u.onstart=()=>ringOn(true);u.onend=()=>ringOn(false);u.onerror=()=>ringOn(false);ss.speak(u)}catch(e){warn('Suara tidak bisa diputar.')}
 }
+/* ---- gerak mulut & kedip ---- */
+let talking=false,mv=0,raf=0,wStart=0,wLen=0,wordsSeen=false,talkStart=0;
+function onWord(w){wordsSeen=true;wStart=performance.now();wLen=Math.min(700,Math.max(160,String(w||'').trim().length*62))}
+function setTalking(on){talking=on;if(on){wordsSeen=false;wStart=0;talkStart=performance.now()}if(!raf)raf=requestAnimationFrame(mouthLoop)}
+function mouthLoop(now){const svg=document.querySelector('#bigFace svg');let target=0;
+ if(talking){const since=now-wStart;
+  if(wordsSeen&&since<wLen){target=0.22+0.7*Math.abs(Math.sin(Math.PI*since/150))}
+  else if(wordsSeen){target=since<wLen+120?0.12:0.04}
+  else if(now-talkStart>150){target=0.18+0.62*Math.abs(Math.sin(now/105))*(0.55+0.45*Math.sin(now/410))}}
+ mv+=(target-mv)*0.45;if(svg)svg.style.setProperty('--m',mv.toFixed(3));
+ if(talking||mv>0.01)raf=requestAnimationFrame(mouthLoop);else{raf=0;if(svg)svg.style.setProperty('--m','0')}}
+(function blinkLoop(){const svg=document.querySelector('#bigFace svg');if(svg){svg.classList.add('blink');setTimeout(()=>svg.classList.remove('blink'),130);if(Math.random()<0.18)setTimeout(()=>{svg.classList.add('blink');setTimeout(()=>svg.classList.remove('blink'),120)},300)}setTimeout(blinkLoop,2200+Math.random()*3800)})();
 function pickVoice(){try{const vs=speechSynthesis.getVoices().filter(v=>/^en[-_]/i.test(v.lang));return vs.find(v=>/en[-_]US/i.test(v.lang)&&/samantha|google|natural|premium|enhanced/i.test(v.name))||vs.find(v=>/en[-_]US/i.test(v.lang))||vs[0]||null}catch(e){return null}}
 let ttsUnlocked=false;
 document.addEventListener('click',()=>{if(ttsUnlocked||TTS||!window.speechSynthesis)return;ttsUnlocked=true;try{const u=new SpeechSynthesisUtterance(' ');u.volume=0;speechSynthesis.speak(u)}catch(e){}},true);
@@ -324,7 +492,7 @@ function stopAll(){try{TTS&&TTS.stop().catch(()=>{})}catch(e){}try{window.speech
 
 /* ---------- otak tutor: Gemini ---------- */
 const TIMEOUT=25000;let aiModel='';
-const APPVER='v13';
+const APPVER='v14';
 const HTTP=!native?null:(window.capacitorExports&&window.capacitorExports.CapacitorHttp)?window.capacitorExports.CapacitorHttp:(Cap&&Cap.nativePromise)?{request:o=>Cap.nativePromise('CapacitorHttp','request',o)}:null;
 const withTimeout=(p,ms)=>Promise.race([p,new Promise((_,rej)=>setTimeout(()=>rej({code:'timeout'}),ms||TIMEOUT))]);
 async function pickModel(key){
@@ -514,7 +682,7 @@ $('#model').onchange=e=>{st.model=e.target.value;persist()};
 $('#addTutor').onclick=()=>{const f=$('#ctf');if(!f.hidden&&st.tutor!=='custom'){f.hidden=true;return}f.hidden=false;$('#ctName').focus()};
 $('#tutors').onclick=e=>{const b=e.target.closest('[data-t]');if(!b)return;st.tutor=b.dataset.t;fresh()};
 $('#tfilter').onclick=e=>{const b=e.target.closest('[data-c]');if(!b)return;tcat=b.dataset.c;renderSettings()};
-$('#ctSave').onclick=()=>{st.ctName=$('#ctName').value.trim();st.ctStyle=$('#ctStyle').value.trim()||'friendly and curious';st.ctVoice=$('#ctVoice').value;st.tutor='custom';fresh()};
+$('#ctSave').onclick=()=>{st.ctName=$('#ctName').value.trim();st.ctStyle=$('#ctStyle').value.trim()||'friendly and curious';st.ctGender=$('#ctGender').value;st.tutor='custom';fresh()};
 $('#scens').onclick=e=>{const b=e.target.closest('[data-s]');if(!b)return;st.scen=b.dataset.s;if(st.scen==='custom'){persist();renderSettings();$('#custom').focus();return}fresh()};
 $('#levels').onclick=e=>{const b=e.target.closest('[data-l]');if(!b)return;st.lv=b.dataset.l;persist();renderSettings()};
 $('#custom').onchange=e=>{st.custom=e.target.value;fresh()};
@@ -522,6 +690,10 @@ $('#rate').oninput=e=>{st.rate=+e.target.value;persist()};
 $('#auto').onchange=e=>{st.auto=e.target.checked;persist()};
 $('#autoSend').onchange=e=>{st.autoSend=e.target.checked;persist()};
 $('#showId').onchange=e=>{st.showId=e.target.checked;persist();renderLog()};
+$('#vM').onchange=e=>{st.voiceM=e.target.value;persist()};$('#vF').onchange=e=>{st.voiceF=e.target.value;persist()};
+$('#tM').onclick=()=>{const v=VOICES.find(x=>x.id===$('#vM').value)||autoVoice('m');speak("Hi, I'm one of your male tutors. Let's practise together!",0,'m',v)};
+$('#tF').onclick=()=>{const v=VOICES.find(x=>x.id===$('#vF').value)||autoVoice('f');speak("Hi, I'm one of your female tutors. Let's practise together!",0,'f',v)};
+if(TTS){try{TTS.addListener('onRangeStart',d=>onWord(d&&d.spokenWord))}catch(e){}}
 $('#testTts').onclick=()=>{warn('');speak("Hello! If you can hear me, the sound is working.")};
 $('#send').onclick=send;$('#mic').onclick=micClick;
 $('#inp').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send()}};
@@ -537,6 +709,7 @@ if(native){try{const pr=document.createElement('div');pr.style.cssText='position
 $('#credVer').textContent=APPVER;
 try{const iOS=/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);const standalone=window.navigator.standalone||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);if(iOS&&!standalone&&!native)$('#iosHint').hidden=false}catch(e){}
 if(!msgs.length)fresh();else renderAll();
+loadVoices();setTimeout(()=>{if(!VOICES.length)loadVoices()},1500);
 if(!st.key){warn('Langkah pertama: masukkan kunci Gemini gratis di Pengaturan.',true)}
 }
 </script>
